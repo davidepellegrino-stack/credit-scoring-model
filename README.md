@@ -265,18 +265,21 @@ ColumnTransformer
 
 ## Outputs
 
-**7 charts:**
+Every script writes into `outputs/` (git-ignored; the one committed figure is `assets/ecl_by_scenario.svg`).
 
-| Chart | Description |
+| Script | Writes |
 |---|---|
-| `eda.png` | Default rate by LTI bucket, employment type, income distribution, credit utilization |
-| `roc_curves.png` | ROC curves for all 3 models overlaid |
-| `precision_recall.png` | Precision-Recall curves |
-| `confusion_matrices.png` | Confusion matrices (% of test set) |
-| `feature_importance_*.png` | Top 15 features per model |
-| `score_distribution.png` | Predicted probability distribution by true class |
+| `src/run_home_credit.py` | `tables/home_credit_models.csv`, `home_credit_history_gain.csv`, `home_credit_deciles.csv` |
+| `src/run_calibration.py` | `tables/home_credit_calibration.csv`, `home_credit_reliability.csv`, `figures/home_credit_reliability.png` |
+| `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv` |
+| `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
+| `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
+| `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
+| `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv` |
+| `ifrs9/run_sensitivity.py` | `tables/ecl_sensitivity.csv` |
+| `src/main.py` (synthetic demo) | charts and tables of the synthetic pipeline |
 
-**3 tables:** `model_comparison.csv`, `cv_results.csv`, `feature_importance_*.csv`
+`ifrs9/run_satellite.py` only prints the fit, diagnostics and out-of-sample scores.
 
 ## Quick Start
 
@@ -284,8 +287,26 @@ ColumnTransformer
 git clone https://github.com/davidepellegrino-stack/credit-scoring-model.git
 cd credit-scoring-model
 pip install -r requirements.txt
+
+# Part 1: PD model on the real Home Credit loans (downloads the data on first run)
+python src/run_home_credit.py
+python src/run_calibration.py
+python src/run_scorecard.py
+python src/run_out_of_time.py
+
+# Part 2: IFRS 9 ECL under macro scenarios (downloads FRED series on first run)
+python ifrs9/run_satellite.py
+python ifrs9/run_scenarios.py
+python ifrs9/run_pd_shift.py    # first run refits the champion model (a few minutes)
+python ifrs9/run_ecl.py
+python ifrs9/run_sensitivity.py
+python ifrs9/plot_ecl.py        # redraws assets/ecl_by_scenario.svg
+
+# Synthetic demo only
 python src/main.py
 ```
+
+The steps of part 2 depend on the earlier ones: `run_pd_shift.py` caches the champion's test PDs, and `run_ecl.py` and `run_sensitivity.py` read that cache and the scenario PDs.
 
 ### Tests
 
@@ -294,7 +315,7 @@ pip install pytest
 pytest -q
 ```
 
-The suite checks the data generator (schema, ranges, reproducibility, direction of known risk drivers) and the modelling pipeline (stratified split, no target leakage, unseen categories at scoring time, AUC above a floor). It runs on every push via GitHub Actions.
+The suite needs no network and no downloaded data: the real-data code is tested on small fixtures and the synthetic generator. It covers the loaders and schema checks, the application and history features, metrics (Gini, KS, deciles), calibration, the WoE scorecard, the out-of-time split, the FRED alignment, the satellite model, the scenarios, the PD shift, ECL staging and discounting, the sensitivity table and the figure, plus the synthetic generator and the sklearn pipelines. It runs on every push via GitHub Actions (Python 3.10 and 3.12).
 
 ## Project Structure
 
@@ -329,8 +350,8 @@ credit-scoring-model/
 │   ├── plot_ecl.py         # README figure: ECL by scenario (SVG)
 │   ├── sensitivity.py      # ECL sensitivity: unemployment shift, SICR, LGD, discount rate, weights
 │   └── run_sensitivity.py  # sensitivity table
-├── tests/                  # pytest suite (data + models)
-├── data/                   # Generated dataset (CSV)
+├── tests/                  # pytest suite (fixtures only, no network)
+├── data/                   # Downloaded Home Credit and FRED caches (git-ignored)
 ├── outputs/
 │   ├── figures/            # PNG charts
 │   └── tables/             # CSV result tables
@@ -348,8 +369,8 @@ credit-scoring-model/
 
 ## Requirements
 
-- Python 3.9+
-- scikit-learn, pandas, numpy, scipy, matplotlib, seaborn
+- Python 3.10+ (CI runs 3.10 and 3.12)
+- scikit-learn, pandas, numpy, scipy, matplotlib, seaborn, pyarrow (see `requirements.txt`)
 
 ## Author
 
