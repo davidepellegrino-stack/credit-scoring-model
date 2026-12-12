@@ -51,3 +51,28 @@ def decile_table(y, p, n_bins: int = 10) -> pd.DataFrame:
             "cum_lift": (cum_def / cum_n) / overall,
         })
     return pd.DataFrame(rows)
+
+
+def paired_bootstrap(y, p_a, p_b, metric, n_boot: int = 500, seed: int = 0) -> pd.DataFrame:
+    """Percentile 95% intervals for metric(y, p_a), metric(y, p_b) and a - b.
+
+    Loans are resampled with replacement and both scores are evaluated on the same
+    draw, so the interval of the difference accounts for their correlation. Only
+    test-set sampling is covered, not the choice of split or the model fit.
+    Returns a table indexed a / b / a - b with columns estimate, low, high.
+    """
+    y, p_a, p_b = np.asarray(y), np.asarray(p_a), np.asarray(p_b)
+    if y.min() == y.max():
+        raise ValueError("y needs both defaults and non-defaults")
+    rng = np.random.default_rng(seed)
+    draws = []
+    while len(draws) < n_boot:
+        idx = rng.integers(0, len(y), len(y))
+        if y[idx].min() == y[idx].max():
+            continue
+        a, b = metric(y[idx], p_a[idx]), metric(y[idx], p_b[idx])
+        draws.append((a, b, a - b))
+    low, high = np.percentile(draws, [2.5, 97.5], axis=0)
+    a, b = metric(y, p_a), metric(y, p_b)
+    return pd.DataFrame({"estimate": [a, b, a - b], "low": low, "high": high},
+                        index=["a", "b", "a - b"])

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from metrics import decile_table, gini, ks_statistic
+from metrics import decile_table, gini, ks_statistic, paired_bootstrap
 
 
 def test_perfect_and_random_scores():
@@ -55,3 +55,32 @@ def test_decile_table_riskiest_first_and_errors():
         decile_table(np.zeros(100), p)
     with pytest.raises(ValueError):
         decile_table(y[:5], p[:5])
+
+
+def _two_scores(n=3000):
+    rng = np.random.default_rng(3)
+    y = (rng.random(n) < 0.1).astype(int)
+    strong = y * 1.5 + rng.normal(size=n)
+    weak = y * 0.5 + rng.normal(size=n)
+    return y, strong, weak
+
+
+@pytest.mark.parametrize("metric", [gini, ks_statistic])
+def test_paired_bootstrap_brackets_the_estimates_and_detects_a_real_gap(metric):
+    y, strong, weak = _two_scores()
+    out = paired_bootstrap(y, strong, weak, metric, n_boot=200)
+    assert out.loc["a", "estimate"] == pytest.approx(metric(y, strong))
+    assert out.loc["a - b", "estimate"] == pytest.approx(metric(y, strong) - metric(y, weak))
+    assert (out["low"] <= out["estimate"]).all() and (out["estimate"] <= out["high"]).all()
+    assert out.loc["a - b", "low"] > 0
+
+
+def test_paired_bootstrap_of_identical_scores_has_a_zero_width_gap():
+    y, strong, _ = _two_scores(500)
+    gap = paired_bootstrap(y, strong, strong, gini, n_boot=50).loc["a - b"]
+    assert (gap == 0).all()
+
+
+def test_paired_bootstrap_needs_both_classes():
+    with pytest.raises(ValueError):
+        paired_bootstrap(np.zeros(10), np.arange(10), np.arange(10), gini)

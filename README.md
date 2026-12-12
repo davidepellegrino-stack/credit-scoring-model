@@ -120,6 +120,15 @@ The three external scores (anonymised third-party scores supplied with the data)
 
 Test-set result (61,503 loans): AUC 0.742, Gini 0.483, KS 0.358, against Gini 0.546 and KS 0.409 for the gradient-boosting champion. The scorecard gives up about 0.06 Gini for a model that can be audited line by line. Scores run from 471 to 644 (median 569); the default rate falls monotonically across score deciles, from 25.4% in the lowest-score decile to 1.4% in the highest.
 
+How much of that gap is test-set noise? `python src/run_rank_ci.py` (about 30 s once the data is cached) refits both models on the same split and resamples the 61,503 test loans 500 times, scoring both on each draw (95% percentile intervals):
+
+| Metric | Champion | Scorecard | Champion - scorecard |
+|---|---|---|---|
+| Gini | 0.546 (0.533 to 0.559) | 0.483 (0.469 to 0.495) | 0.063 (0.056 to 0.070) |
+| KS | 0.409 (0.398 to 0.423) | 0.358 (0.347 to 0.372) | 0.051 (0.040 to 0.060) |
+
+The champion's advantage is well outside sampling noise. The intervals do not cover the choice of split or the model fit.
+
 ### Out-of-time check
 
 A bank validates a PD model on loans originated after the ones it was fitted on. `src/run_out_of_time.py` (about 50 s once the data is cached) trains the champion (gradient boosting with bureau and previous-application history) on loans applied in 2018-2019 (205,007) and tests it on 2020 (102,504), next to the same model trained on a random sample of the same size and tested on the same 2020 loans.
@@ -272,6 +281,7 @@ Every script writes into `outputs/` (git-ignored; the one committed figure is `a
 | `src/run_home_credit.py` | `tables/home_credit_models.csv`, `home_credit_history_gain.csv`, `home_credit_deciles.csv` |
 | `src/run_calibration.py` | `tables/home_credit_calibration.csv`, `home_credit_reliability.csv`, `figures/home_credit_reliability.png` |
 | `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv` |
+| `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
@@ -292,6 +302,7 @@ pip install -r requirements.txt
 python src/run_home_credit.py
 python src/run_calibration.py
 python src/run_scorecard.py
+python src/run_rank_ci.py
 python src/run_out_of_time.py
 
 # Part 2: IFRS 9 ECL under macro scenarios (downloads FRED series on first run)
@@ -332,6 +343,7 @@ credit-scoring-model/
 │   ├── run_calibration.py  # Calibration of the champion on a held-out split
 │   ├── scorecard.py        # WoE binning, Information Value, points scorecard
 │   ├── run_scorecard.py    # Scorecard on the real loans vs the champion
+│   ├── run_rank_ci.py      # Bootstrap intervals for Gini and KS, champion vs scorecard
 │   ├── out_of_time.py      # Time split, date/id diagnostic, per-quarter table
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
 │   ├── models.py           # sklearn pipelines + evaluation
