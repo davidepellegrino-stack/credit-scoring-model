@@ -373,11 +373,11 @@ credit-scoring-model/
 
 ## Methodology Notes
 
-**Why three models?** Logistic Regression is the industry standard in retail credit (interpretable, passes regulatory scrutiny under Basel III / IFRS 9). Random Forest and Gradient Boosting capture non-linear interactions and are used in challenger model frameworks. Comparing all three mirrors real bank model validation practice.
+**Why three models?** Logistic regression is the interpretable baseline usual in retail credit; random forest and gradient boosting are challengers that capture non-linearities and interactions. On the real loans gradient boosting is the champion, and the WoE scorecard shows what the auditable alternative gives up.
 
-**Evaluation beyond accuracy:** In credit scoring, the cost of a false negative (missed default) is typically 4-5x the cost of a false positive (rejected good customer). ROC-AUC and the sensitivity/specificity tradeoff are therefore more informative than raw accuracy.
+**Discrimination and calibration:** with an 8% default rate, accuracy says little (predicting "no default" for everyone scores 92%). Ranking is measured with AUC, Gini and KS, and the level of the PDs with the Brier score and ECE, because expected credit loss uses the PD itself, not only its rank.
 
-**Class weighting:** Logistic Regression and Random Forest use `class_weight="balanced"` to handle class imbalance without resampling, which can introduce bias in probability estimates.
+**Class weighting:** none of the three models fitted on Home Credit reweights or resamples the classes, so their scores stay on the scale of the observed default rate (see the calibration section for the champion). Only the synthetic demo uses `class_weight="balanced"` for logistic regression and random forest; that inflates predicted probabilities, so its outputs should not be read as PDs.
 
 ## Requirements
 
