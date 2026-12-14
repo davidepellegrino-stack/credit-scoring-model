@@ -82,3 +82,10 @@ def test_points_table_adds_up_to_score(data):
     total = sum(
         sc.binner.bin_labels(row, c).map(lambda b, c=c: pt[(c, b)]) for c in sc.cols_)
     assert np.allclose(total, sc.score(row), atol=1e-6)
+
+
+def test_scorecard_mean_pd_matches_training_default_rate(data):
+    # logistic regression with an unpenalised intercept is calibrated in the large on its training data
+    X, y = data
+    sc = Scorecard(WoEBinner(["x", "noise"], ["cat"])).fit(X, y)
+    assert sc.predict_proba(X).mean() == pytest.approx(np.mean(y), abs=1e-4)

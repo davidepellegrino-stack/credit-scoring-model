@@ -5,7 +5,7 @@
 Same 80/20 stratified split as run_home_credit.py. Bins are fitted on the training loans only.
 Variables with IV >= MIN_IV on the training set enter the scorecard (history features included).
 Outputs: outputs/tables/home_credit_iv.csv, home_credit_scorecard_points.csv,
-home_credit_scorecard_metrics.csv.
+home_credit_scorecard_metrics.csv, home_credit_scorecard_reliability.csv.
 """
 import os
 import sys
@@ -15,6 +15,7 @@ from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, os.path.dirname(__file__))
+from calibration import calibration_summary, reliability_table  # noqa: E402
 from config import OUTPUT_TABLES, RANDOM_STATE, TEST_SIZE  # noqa: E402
 from data_home_credit import ID_COL, TARGET_COL, load_application, load_table  # noqa: E402
 from features_history import (BUREAU_COLS, HISTORY_FEATURES, PREV_COLS,  # noqa: E402
@@ -54,6 +55,12 @@ def main():
     m = pd.DataFrame([row])
     print(m.round(4).to_string(index=False))
     m.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_metrics.csv"), index=False)
+    # A scorecard is also a PD model: check its probabilities, not only its ranking.
+    cal = calibration_summary(yte, p)
+    rel = reliability_table(yte, p)
+    print("\nCalibration on test:", {k: round(float(v), 5) for k, v in cal.items()})
+    print(rel.round(4).to_string(index=False))
+    rel.round(5).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_reliability.csv"), index=False)
     pts = sc.points_table()
     pts.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_points.csv"), index=False)
 

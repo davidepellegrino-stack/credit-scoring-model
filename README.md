@@ -101,7 +101,7 @@ ECE is the loan-weighted mean gap between mean PD and observed default rate over
 
 ### WoE / Information Value scorecard
 
-Banks usually ship the PD model as a points scorecard, because every bin and its points can be read, challenged and audited. `src/scorecard.py` bins each variable (quantile pre-bins merged until the bad rate is monotone and every bin holds at least 5% of loans; missing values get their own bin; rare categories pool into "other"), computes the Weight of Evidence (ln of good share over bad share, smoothed by 0.5) and the Information Value, fits a logistic regression on the WoE values and rescales the log-odds to points: 600 points at 50:1 odds of good, 20 points to double the odds (PDO). Bins are fitted on the training loans only. `python src/run_scorecard.py` (about 20 s once the data is cached) keeps the 15 variables with the highest IV (all at least 0.02) and writes `home_credit_iv.csv`, `home_credit_scorecard_points.csv` and `home_credit_scorecard_metrics.csv` to `outputs/tables/`.
+Banks usually ship the PD model as a points scorecard, because every bin and its points can be read, challenged and audited. `src/scorecard.py` bins each variable (quantile pre-bins merged until the bad rate is monotone and every bin holds at least 5% of loans; missing values get their own bin; rare categories pool into "other"), computes the Weight of Evidence (ln of good share over bad share, smoothed by 0.5) and the Information Value, fits a logistic regression on the WoE values and rescales the log-odds to points: 600 points at 50:1 odds of good, 20 points to double the odds (PDO). Bins are fitted on the training loans only. `python src/run_scorecard.py` (about 20 s once the data is cached) keeps the 15 variables with the highest IV (all at least 0.02) and writes `home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv` and `home_credit_scorecard_reliability.csv` to `outputs/tables/`.
 
 Information value on the training loans (reading: 0.1-0.3 medium, 0.3-0.5 strong, above 0.5 very strong, often a sign of a dominant variable to check for leakage):
 
@@ -128,6 +128,8 @@ How much of that gap is test-set noise? `python src/run_rank_ci.py` (about 30 s 
 | KS | 0.409 (0.398 to 0.423) | 0.358 (0.347 to 0.372) | 0.051 (0.040 to 0.060) |
 
 The champion's advantage is well outside sampling noise. The intervals do not cover the choice of split or the model fit.
+
+Are the scorecard's probabilities usable as PDs? On the same test loans its ECE is 0.0019 and the mean PD is 0.03 percentage points below the observed default rate, with no recalibration step. Unlike the champion, it does not visibly overstate the two safest of ten equal-count bins (1.44% and 2.32% predicted against 1.37% and 2.31% observed). Brier is higher (0.0688 against 0.0668 for the champion) because it ranks loans less well, not because it is miscalibrated. The champion figure in the calibration table above is from a refit on 75% of the training loans, so the comparison is indicative. `run_scorecard.py` prints these figures and writes the ten-bin table to `home_credit_scorecard_reliability.csv`.
 
 ### Out-of-time check
 
@@ -280,7 +282,7 @@ Every script writes into `outputs/` (git-ignored; the one committed figure is `a
 |---|---|
 | `src/run_home_credit.py` | `tables/home_credit_models.csv`, `home_credit_history_gain.csv`, `home_credit_deciles.csv` |
 | `src/run_calibration.py` | `tables/home_credit_calibration.csv`, `home_credit_reliability.csv`, `figures/home_credit_reliability.png` |
-| `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv` |
+| `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv`, `home_credit_scorecard_reliability.csv` |
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
