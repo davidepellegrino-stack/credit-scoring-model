@@ -131,6 +131,18 @@ The champion's advantage is well outside sampling noise. The intervals do not co
 
 Are the scorecard's probabilities usable as PDs? On the same test loans its ECE is 0.0019 and the mean PD is 0.03 percentage points below the observed default rate, with no recalibration step. Unlike the champion, it does not visibly overstate the two safest of ten equal-count bins (1.44% and 2.32% predicted against 1.37% and 2.31% observed). Brier is higher (0.0688 against 0.0668 for the champion) because it ranks loans less well, not because it is miscalibrated. The champion figure in the calibration table above is from a refit on 75% of the training loans, so the comparison is indicative. `run_scorecard.py` prints these figures and writes the ten-bin table to `home_credit_scorecard_reliability.csv`.
 
+### Cross-validation: how much does the split matter?
+
+The bootstrap intervals above resample the test loans of one fitted model. `python src/run_cv.py` (about 2 minutes once the data is cached) refits both models on five stratified folds of all 307,511 loans, with binning and variable selection redone inside each training fold:
+
+| AUC over 5 folds | Mean | Std | Min | Max |
+|---|---|---|---|---|
+| Champion (HistGB + history) | 0.774 | 0.004 | 0.770 | 0.779 |
+| WoE scorecard | 0.739 | 0.006 | 0.732 | 0.746 |
+| Champion - scorecard, same fold | 0.035 | 0.002 | 0.033 | 0.038 |
+
+The hold-out figures (0.773 and 0.742) are inside the fold ranges, and the champion is ahead in every fold. The folds share training loans, so the standard deviation describes this spread and is not a standard error. Hyperparameters are fixed, not tuned inside each fold.
+
 ### Out-of-time check
 
 A bank validates a PD model on loans originated after the ones it was fitted on. `src/run_out_of_time.py` (about 50 s once the data is cached) trains the champion (gradient boosting with bureau and previous-application history) on loans applied in 2018-2019 (205,007) and tests it on 2020 (102,504), next to the same model trained on a random sample of the same size and tested on the same 2020 loans.
@@ -285,6 +297,7 @@ Every script writes into `outputs/` (git-ignored; the one committed figure is `a
 | `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv`, `home_credit_scorecard_reliability.csv` |
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
+| `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
 | `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv` |
@@ -306,6 +319,7 @@ python src/run_calibration.py
 python src/run_scorecard.py
 python src/run_rank_ci.py
 python src/run_out_of_time.py
+python src/run_cv.py
 
 # Part 2: IFRS 9 ECL under macro scenarios (downloads FRED series on first run)
 python ifrs9/run_satellite.py
@@ -328,7 +342,7 @@ pip install pytest
 pytest -q
 ```
 
-The suite needs no network and no downloaded data: the real-data code is tested on small fixtures and the synthetic generator. It covers the loaders and schema checks, the application and history features, metrics (Gini, KS, deciles), calibration, the WoE scorecard, the out-of-time split, the FRED alignment, the satellite model, the scenarios, the PD shift, ECL staging and discounting, the sensitivity table and the figure, plus the synthetic generator and the sklearn pipelines. It runs on every push via GitHub Actions (Python 3.10 and 3.12).
+The suite needs no network and no downloaded data: the real-data code is tested on small fixtures and the synthetic generator. It covers the loaders and schema checks, the application and history features, metrics (Gini, KS, deciles), calibration, the WoE scorecard, the out-of-time split, the cross-validation folds, the FRED alignment, the satellite model, the scenarios, the PD shift, ECL staging and discounting, the sensitivity table and the figure, plus the synthetic generator and the sklearn pipelines. It runs on every push via GitHub Actions (Python 3.10 and 3.12).
 
 ## Project Structure
 
@@ -348,6 +362,8 @@ credit-scoring-model/
 │   ├── run_rank_ci.py      # Bootstrap intervals for Gini and KS, champion vs scorecard
 │   ├── out_of_time.py      # Time split, date/id diagnostic, per-quarter table
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
+│   ├── cross_validation.py # Stratified k-fold AUC with shared folds
+│   ├── run_cv.py           # 5-fold AUC of champion and scorecard
 │   ├── models.py           # sklearn pipelines + evaluation
 │   ├── visualizations.py   # All charts
 │   └── main.py             # End-to-end pipeline
