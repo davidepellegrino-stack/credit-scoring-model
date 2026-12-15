@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scorecard import Scorecard, WoEBinner, woe_iv
+from scorecard import Scorecard, WoEBinner, correlation_filter, vif, woe_iv
 
 
 @pytest.fixture
@@ -89,3 +89,24 @@ def test_scorecard_mean_pd_matches_training_default_rate(data):
     X, y = data
     sc = Scorecard(WoEBinner(["x", "noise"], ["cat"])).fit(X, y)
     assert sc.predict_proba(X).mean() == pytest.approx(np.mean(y), abs=1e-4)
+
+
+def test_vif_flags_collinear_columns_and_leaves_independent_ones():
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=5000), rng.normal(size=5000)
+    W = pd.DataFrame({"a": a, "a_copy": a + 0.1 * rng.normal(size=5000), "b": b})
+    v = vif(W)
+    assert v["a"] > 10 and v["a_copy"] > 10      # 1 / (1 - 0.99) for corr about 0.995
+    assert abs(v["b"] - 1) < 0.05
+
+
+def test_correlation_filter_keeps_the_higher_iv_variable_of_a_correlated_pair():
+    rng = np.random.default_rng(1)
+    a, b = rng.normal(size=3000), rng.normal(size=3000)
+    W = pd.DataFrame({"a": a, "a_twin": a + 0.2 * rng.normal(size=3000), "b": b})
+    iv = pd.Series({"a": 0.30, "a_twin": 0.35, "b": 0.10})
+    kept, dropped = correlation_filter(W, iv, max_corr=0.7)
+    assert kept == ["a_twin", "b"]               # the twin has the higher IV, so it stays
+    assert list(dropped) == ["a"] and dropped["a"][0] == "a_twin" and dropped["a"][1] > 0.9
+    kept_all, none = correlation_filter(W, iv, max_corr=0.999)
+    assert set(kept_all) == {"a", "a_twin", "b"} and none == {}

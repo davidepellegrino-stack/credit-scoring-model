@@ -156,6 +156,29 @@ class WoEBinner:
         return pd.DataFrame(out, index=X.index)
 
 
+def vif(W: pd.DataFrame) -> pd.Series:
+    """Variance inflation factor of each column: the diagonal of the inverse correlation
+    matrix. 1 = uncorrelated with the others; above 5 (or 10) is the usual warning level."""
+    R = np.corrcoef(W.to_numpy(float), rowvar=False).reshape(W.shape[1], W.shape[1])
+    return pd.Series(np.diag(np.linalg.pinv(R)), index=W.columns)
+
+
+def correlation_filter(W: pd.DataFrame, iv: pd.Series, max_corr: float = 0.7):
+    """Greedy filter on the WoE columns of `W`: go through the variables from the highest IV
+    down and drop one whose absolute correlation with an already kept variable exceeds
+    `max_corr`. Returns (kept, dropped) where dropped maps each removed variable to
+    (the kept variable that removed it, their correlation)."""
+    corr = W.corr().abs()
+    kept, dropped = [], {}
+    for c in iv.reindex(W.columns).sort_values(ascending=False).index:
+        hit = [(k, float(corr.loc[c, k])) for k in kept if corr.loc[c, k] > max_corr]
+        if hit:
+            dropped[c] = max(hit, key=lambda t: t[1])
+        else:
+            kept.append(c)
+    return kept, dropped
+
+
 class Scorecard:
     """Logistic regression on WoE values, rescaled to points (base score at base odds,
     `pdo` points to double the odds of good)."""

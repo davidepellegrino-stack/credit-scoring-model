@@ -131,6 +131,15 @@ The champion's advantage is well outside sampling noise. The intervals do not co
 
 Are the scorecard's probabilities usable as PDs? On the same test loans its ECE is 0.0019 and the mean PD is 0.03 percentage points below the observed default rate, with no recalibration step. Unlike the champion, it does not visibly overstate the two safest of ten equal-count bins (1.44% and 2.32% predicted against 1.37% and 2.31% observed). Brier is higher (0.0688 against 0.0668 for the champion) because it ranks loans less well, not because it is miscalibrated. The champion figure in the calibration table above is from a refit on 75% of the training loans, so the comparison is indicative. `run_scorecard.py` prints these figures and writes the ten-bin table to `home_credit_scorecard_reliability.csv`.
 
+Does a correlation filter help? The 15 highest-IV variables include near-duplicates (`ext_source_min` and `ext_source_mean` have a WoE correlation of 0.86), and one variable has a variance inflation factor (VIF) of 9.4. `python src/run_scorecard_filter.py` (about 30 s once the data is cached) goes through the 33 variables with IV >= 0.02 from the highest IV down and drops any whose WoE is correlated above 0.7 (absolute) with one already kept, then keeps the first 15. Five variables go: `ext_source_min`, `EXT_SOURCE_2`, `prev_n_refused`, `bureau_n_closed`, `unemployed_flag`. Same split and test loans:
+
+| Scorecard | Variables | AUC | Gini | KS | Max VIF |
+|---|---|---|---|---|---|
+| Top 15 by IV | 15 | 0.7415 | 0.4830 | 0.3581 | 9.4 |
+| Filtered (WoE correlation <= 0.7) | 15 | 0.7440 | 0.4879 | 0.3665 | 2.0 |
+
+The filtered card is no worse (Gini +0.005, KS +0.008, one split, no confidence interval) and has no variable with a VIF above 5, so each coefficient is easier to defend. The filter makes room for `NAME_EDUCATION_TYPE` and `prev_credit_to_application`. The 0.7 threshold is a common convention, not tuned. Tables: `home_credit_scorecard_filter.csv`, `home_credit_scorecard_dropped.csv`.
+
 ### Cross-validation: how much does the split matter?
 
 The bootstrap intervals above resample the test loans of one fitted model. `python src/run_cv.py` (about 2 minutes once the data is cached) refits both models on five stratified folds of all 307,511 loans, with binning and variable selection redone inside each training fold:
@@ -295,6 +304,7 @@ Every script writes into `outputs/` (git-ignored; the one committed figure is `a
 | `src/run_home_credit.py` | `tables/home_credit_models.csv`, `home_credit_history_gain.csv`, `home_credit_deciles.csv` |
 | `src/run_calibration.py` | `tables/home_credit_calibration.csv`, `home_credit_reliability.csv`, `figures/home_credit_reliability.png` |
 | `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv`, `home_credit_scorecard_reliability.csv` |
+| `src/run_scorecard_filter.py` | `tables/home_credit_scorecard_filter.csv`, `home_credit_scorecard_dropped.csv` |
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |
@@ -317,6 +327,7 @@ pip install -r requirements.txt
 python src/run_home_credit.py
 python src/run_calibration.py
 python src/run_scorecard.py
+python src/run_scorecard_filter.py
 python src/run_rank_ci.py
 python src/run_out_of_time.py
 python src/run_cv.py
@@ -359,6 +370,7 @@ credit-scoring-model/
 │   ├── run_calibration.py  # Calibration of the champion on a held-out split
 │   ├── scorecard.py        # WoE binning, Information Value, points scorecard
 │   ├── run_scorecard.py    # Scorecard on the real loans vs the champion
+│   ├── run_scorecard_filter.py  # Scorecard with a WoE correlation filter, VIF check
 │   ├── run_rank_ci.py      # Bootstrap intervals for Gini and KS, champion vs scorecard
 │   ├── out_of_time.py      # Time split, date/id diagnostic, per-quarter table
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
