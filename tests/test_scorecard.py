@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scorecard import Scorecard, WoEBinner, correlation_filter, vif, woe_iv
+from scorecard import Scorecard, WoEBinner, correlation_filter, filter_sweep, vif, woe_iv
 
 
 @pytest.fixture
@@ -110,3 +110,12 @@ def test_correlation_filter_keeps_the_higher_iv_variable_of_a_correlated_pair():
     assert list(dropped) == ["a"] and dropped["a"][0] == "a_twin" and dropped["a"][1] > 0.9
     kept_all, none = correlation_filter(W, iv, max_corr=0.999)
     assert set(kept_all) == {"a", "a_twin", "b"} and none == {}
+
+
+def test_filter_sweep_drops_the_twin_only_below_its_correlation_and_caps_the_count():
+    rng = np.random.default_rng(1)
+    a, b = rng.normal(size=3000), rng.normal(size=3000)
+    W = pd.DataFrame({"a": a, "a_twin": a + 0.2 * rng.normal(size=3000), "b": b})
+    iv = pd.Series({"a": 0.30, "a_twin": 0.35, "b": 0.10})
+    used = filter_sweep(W, iv, [0.7, 0.999], max_vars=2)
+    assert used == {0.7: ["a_twin", "b"], 0.999: ["a_twin", "a"]}

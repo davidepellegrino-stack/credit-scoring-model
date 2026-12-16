@@ -179,6 +179,12 @@ def correlation_filter(W: pd.DataFrame, iv: pd.Series, max_corr: float = 0.7):
     return kept, dropped
 
 
+def filter_sweep(W: pd.DataFrame, iv: pd.Series, thresholds, max_vars: int) -> dict:
+    """Variables a scorecard would use at each correlation threshold: the first
+    `max_vars` (highest IV) that survive `correlation_filter`."""
+    return {t: correlation_filter(W, iv, t)[0][:max_vars] for t in thresholds}
+
+
 class Scorecard:
     """Logistic regression on WoE values, rescaled to points (base score at base odds,
     `pdo` points to double the odds of good)."""

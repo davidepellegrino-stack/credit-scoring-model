@@ -140,6 +140,18 @@ Does a correlation filter help? The 15 highest-IV variables include near-duplica
 
 The filtered card is no worse (Gini +0.005, KS +0.008, one split, no confidence interval) and has no variable with a VIF above 5, so each coefficient is easier to defend. The filter makes room for `NAME_EDUCATION_TYPE` and `prev_credit_to_application`. The 0.7 threshold is a common convention, not tuned. Tables: `home_credit_scorecard_filter.csv`, `home_credit_scorecard_dropped.csv`.
 
+Does the threshold matter? The same script repeats the filter at five values (15 variables each, same split):
+
+| Max WoE correlation | AUC | Gini | KS | Max VIF |
+|---|---|---|---|---|
+| 0.5 | 0.7453 | 0.4906 | 0.3685 | 1.6 |
+| 0.6 | 0.7440 | 0.4880 | 0.3664 | 1.8 |
+| 0.7 | 0.7440 | 0.4879 | 0.3665 | 2.0 |
+| 0.8 | 0.7438 | 0.4875 | 0.3652 | 6.3 |
+| 0.9 | 0.7415 | 0.4830 | 0.3581 | 9.4 |
+
+From 0.5 to 0.8 the Gini moves by 0.003, so discrimination hardly depends on the choice. The VIF does: a threshold of 0.8 or higher lets a variable with a VIF above 5 back in, and at 0.9 the card is the unfiltered one. The values were compared on the test set, so the slightly higher figure at 0.5 is not a reason to switch (`home_credit_scorecard_thresholds.csv`).
+
 ### Cross-validation: how much does the split matter?
 
 The bootstrap intervals above resample the test loans of one fitted model. `python src/run_cv.py` (about 2 minutes once the data is cached) refits both models on five stratified folds of all 307,511 loans, with binning and variable selection redone inside each training fold:
