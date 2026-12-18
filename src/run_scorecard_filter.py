@@ -9,6 +9,8 @@ WoE values (highest IV first, drop a variable correlated above MAX_CORR with one
 kept), up to MAX_VARS variables, and the result is compared with the plain scorecard on
 the same split. Outputs: outputs/tables/home_credit_scorecard_filter.csv (the comparison)
 and home_credit_scorecard_dropped.csv (what was removed and by which variable).
+Paired bootstrap intervals (500 resamples of the test loans) for the Gini and KS gap
+between the filtered and the plain scorecard go to home_credit_scorecard_filter_ci.csv.
 The same comparison is then repeated at every value in THRESHOLDS
 (home_credit_scorecard_thresholds.csv), to see whether 0.7 matters.
 """
@@ -25,7 +27,7 @@ from data_home_credit import ID_COL, TARGET_COL, load_application, load_table  #
 from features_history import (BUREAU_COLS, HISTORY_FEATURES, PREV_COLS,  # noqa: E402
                               add_history_features, bureau_aggregates, previous_aggregates)
 from features_home_credit import CATEGORICAL, NUMERIC, build_features  # noqa: E402
-from metrics import gini, ks_statistic  # noqa: E402
+from metrics import gini, ks_statistic, rank_ci_table  # noqa: E402
 from run_scorecard import MAX_VARS, MIN_IV  # noqa: E402
 from scorecard import (Scorecard, WoEBinner, correlation_filter,  # noqa: E402
                        filter_sweep, vif)
@@ -42,6 +44,11 @@ def evaluate(name, cols, num, Xtr, Xte, ytr, yte):
     return {"scorecard": name, "variables": len(cols), "test_auc": roc_auc_score(yte, p),
             "gini": gini(yte, p), "ks": ks_statistic(yte, p),
             "max_vif": v.max(), "vars_vif_above_5": int((v > 5).sum())}
+
+
+def fit_predict(cols, num, Xtr, Xte, ytr):
+    binner = WoEBinner([c for c in cols if c in num], [c for c in cols if c in CATEGORICAL])
+    return Scorecard(binner, pdo=20, base_score=600, base_odds=50).fit(Xtr, ytr).predict_proba(Xte)
 
 
 def main():
@@ -74,6 +81,10 @@ def main():
                         evaluate(f"filtered (|corr| <= {MAX_CORR})", filt, num, Xtr, Xte, ytr, yte)])
     print(res.round(4).to_string(index=False))
     res.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_filter.csv"), index=False)
+    ci = rank_ci_table(yte, fit_predict(filt, num, Xtr, Xte, ytr),
+                       fit_predict(plain, num, Xtr, Xte, ytr), ("filtered", "plain"))
+    print(ci.round(4).to_string(index=False))
+    ci.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_filter_ci.csv"), index=False)
     sweep = pd.DataFrame([
         {"max_corr": t, **evaluate(f"|corr| <= {t}", cols, num, Xtr, Xte, ytr, yte)}
         for t, cols in filter_sweep(W, iv, THRESHOLDS, MAX_VARS).items()]).drop(columns="scorecard")

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from metrics import decile_table, gini, ks_statistic, paired_bootstrap
+from metrics import decile_table, gini, ks_statistic, paired_bootstrap, rank_ci_table
 
 
 def test_perfect_and_random_scores():
@@ -84,3 +84,16 @@ def test_paired_bootstrap_of_identical_scores_has_a_zero_width_gap():
 def test_paired_bootstrap_needs_both_classes():
     with pytest.raises(ValueError):
         paired_bootstrap(np.zeros(10), np.arange(10), np.arange(10), gini)
+
+
+def test_rank_ci_table_layout_and_gap_labels():
+    rng = np.random.default_rng(5)
+    y = rng.integers(0, 2, 600)
+    strong, weak = rng.random(600) + 0.8 * y, rng.random(600) + 0.2 * y
+    t = rank_ci_table(y, strong, weak, ("strong", "weak"), n_boot=50)
+    assert list(t.columns) == ["metric", "model", "estimate", "low", "high"]
+    assert list(t["model"]) == ["strong", "weak", "strong - weak"] * 2
+    assert list(t["metric"]) == ["Gini"] * 3 + ["KS"] * 3
+    gap = t[(t["metric"] == "Gini") & (t["model"] == "strong - weak")].iloc[0]
+    assert gap["estimate"] == pytest.approx(gini(y, strong) - gini(y, weak))
+    assert gap["low"] > 0

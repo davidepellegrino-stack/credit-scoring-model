@@ -138,7 +138,7 @@ Does a correlation filter help? The 15 highest-IV variables include near-duplica
 | Top 15 by IV | 15 | 0.7415 | 0.4830 | 0.3581 | 9.4 |
 | Filtered (WoE correlation <= 0.7) | 15 | 0.7440 | 0.4879 | 0.3665 | 2.0 |
 
-The filtered card is no worse (Gini +0.005, KS +0.008, one split, no confidence interval) and has no variable with a VIF above 5, so each coefficient is easier to defend. The filter makes room for `NAME_EDUCATION_TYPE` and `prev_credit_to_application`. The 0.7 threshold is a common convention, not tuned. Tables: `home_credit_scorecard_filter.csv`, `home_credit_scorecard_dropped.csv`.
+The filtered card is no worse (Gini +0.005, KS +0.008; a paired bootstrap over the same test loans gives 95% intervals of 0.001 to 0.009 for the Gini gap and 0.000 to 0.014 for the KS gap, so the gain is small and covers only test-set sampling, not the choice of split) and has no variable with a VIF above 5, so each coefficient is easier to defend. The filter makes room for `NAME_EDUCATION_TYPE` and `prev_credit_to_application`. The 0.7 threshold is a common convention, not tuned. Tables: `home_credit_scorecard_filter.csv`, `home_credit_scorecard_filter_ci.csv`, `home_credit_scorecard_dropped.csv`.
 
 Does the threshold matter? The same script repeats the filter at five values (15 variables each, same split):
 
@@ -316,7 +316,7 @@ Every script writes into `outputs/` (git-ignored; the one committed figure is `a
 | `src/run_home_credit.py` | `tables/home_credit_models.csv`, `home_credit_history_gain.csv`, `home_credit_deciles.csv` |
 | `src/run_calibration.py` | `tables/home_credit_calibration.csv`, `home_credit_reliability.csv`, `figures/home_credit_reliability.png` |
 | `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv`, `home_credit_scorecard_reliability.csv` |
-| `src/run_scorecard_filter.py` | `tables/home_credit_scorecard_filter.csv`, `home_credit_scorecard_dropped.csv` |
+| `src/run_scorecard_filter.py` | `tables/home_credit_scorecard_filter.csv`, `home_credit_scorecard_filter_ci.csv`, `home_credit_scorecard_dropped.csv` |
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |

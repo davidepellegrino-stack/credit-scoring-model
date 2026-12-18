@@ -76,3 +76,18 @@ def paired_bootstrap(y, p_a, p_b, metric, n_boot: int = 500, seed: int = 0) -> p
     a, b = metric(y, p_a), metric(y, p_b)
     return pd.DataFrame({"estimate": [a, b, a - b], "low": low, "high": high},
                         index=["a", "b", "a - b"])
+
+
+def rank_ci_table(y, p_a, p_b, names, n_boot: int = 500, seed: int = 0) -> pd.DataFrame:
+    """Gini and KS intervals for two score vectors and their difference, one long table.
+
+    `names` is (name_a, name_b); the third row is labelled "name_a - name_b". Columns:
+    metric, model, estimate, low, high (same layout as home_credit_rank_ci.csv).
+    """
+    a, b = names
+    tables = []
+    for metric_name, metric in (("Gini", gini), ("KS", ks_statistic)):
+        t = paired_bootstrap(y, p_a, p_b, metric, n_boot=n_boot, seed=seed)
+        t.index = [a, b, f"{a} - {b}"]
+        tables.append(t.rename_axis("model").reset_index().assign(metric=metric_name))
+    return pd.concat(tables, ignore_index=True)[["metric", "model", "estimate", "low", "high"]]

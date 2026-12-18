@@ -8,7 +8,6 @@ run_scorecard.py and compared on the same resampled test loans.
 import os
 import sys
 
-import pandas as pd
 from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -17,7 +16,7 @@ from data_home_credit import ID_COL, TARGET_COL, load_application, load_table  #
 from features_history import (BUREAU_COLS, HISTORY_FEATURES, PREV_COLS,  # noqa: E402
                               add_history_features, bureau_aggregates, previous_aggregates)
 from features_home_credit import CATEGORICAL, NUMERIC, build_features  # noqa: E402
-from metrics import gini, ks_statistic, paired_bootstrap  # noqa: E402
+from metrics import rank_ci_table  # noqa: E402
 from run_home_credit import build_home_credit_pipelines  # noqa: E402
 from run_scorecard import MAX_VARS, MIN_IV  # noqa: E402
 from scorecard import Scorecard, WoEBinner  # noqa: E402
@@ -44,12 +43,7 @@ def main():
     scorecard = Scorecard(binner, pdo=20, base_score=600, base_odds=50).fit(Xtr, ytr)
     p_scorecard = scorecard.predict_proba(Xte)
 
-    tables = []
-    for name, metric in (("Gini", gini), ("KS", ks_statistic)):
-        t = paired_bootstrap(yte, p_champion, p_scorecard, metric)
-        t.index = ["champion", "scorecard", "champion - scorecard"]
-        tables.append(t.rename_axis("model").reset_index().assign(metric=name))
-    out = pd.concat(tables, ignore_index=True)[["metric", "model", "estimate", "low", "high"]]
+    out = rank_ci_table(yte, p_champion, p_scorecard, ("champion", "scorecard"))
     print(out.round(4).to_string(index=False))
     os.makedirs(OUTPUT_TABLES, exist_ok=True)
     out.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_rank_ci.csv"), index=False)
