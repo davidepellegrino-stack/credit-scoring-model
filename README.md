@@ -120,6 +120,10 @@ The three external scores (anonymised third-party scores supplied with the data)
 
 Test-set result (61,503 loans): AUC 0.742, Gini 0.483, KS 0.358, against Gini 0.546 and KS 0.409 for the gradient-boosting champion. The scorecard gives up about 0.06 Gini for a model that can be audited line by line. Scores run from 471 to 644 (median 569); the default rate falls monotonically across score deciles, from 25.4% in the lowest-score decile to 1.4% in the highest.
 
+![Scorecard points per bin for EXT_SOURCE_2, EXT_SOURCE_3, EXT_SOURCE_1 and prev_refused_share, with the share of loans and default rate of each bin](assets/scorecard_points.svg)
+
+The four variables with the widest spread of points are shown above (`python src/plot_scorecard.py` redraws the figure from `home_credit_scorecard_points.csv`). Points rise as the default rate falls, bin by bin, for the three external scores and fall as the share of refused earlier applications rises; this follows from the monotone binning rule and is what makes each line of the card defensible. The `missing` bin of `EXT_SOURCE_1` holds 56% of the loans (8.5% default, 36.4 points) and that of `EXT_SOURCE_3` 20% (9.3% default, 35.0 points): missing values are informative here, and the card prices them instead of imputing.
+
 How much of that gap is test-set noise? `python src/run_rank_ci.py` (about 30 s once the data is cached) refits both models on the same split and resamples the 61,503 test loans 500 times, scoring both on each draw (95% percentile intervals):
 
 | Metric | Champion | Scorecard | Champion - scorecard |
@@ -309,7 +313,7 @@ ColumnTransformer
 
 ## Outputs
 
-Every script writes into `outputs/` (git-ignored; the one committed figure is `assets/ecl_by_scenario.svg`).
+Every script writes into `outputs/` (git-ignored; the two committed figures are `assets/ecl_by_scenario.svg` and `assets/scorecard_points.svg`).
 
 | Script | Writes |
 |---|---|
@@ -351,6 +355,7 @@ python ifrs9/run_pd_shift.py    # first run refits the champion model (a few min
 python ifrs9/run_ecl.py
 python ifrs9/run_sensitivity.py
 python ifrs9/plot_ecl.py        # redraws assets/ecl_by_scenario.svg
+python src/plot_scorecard.py    # redraws assets/scorecard_points.svg (needs run_scorecard.py first)
 
 # Synthetic demo only
 python src/main.py
@@ -383,6 +388,7 @@ credit-scoring-model/
 │   ├── scorecard.py        # WoE binning, Information Value, points scorecard
 │   ├── run_scorecard.py    # Scorecard on the real loans vs the champion
 │   ├── run_scorecard_filter.py  # Scorecard with a WoE correlation filter, VIF check
+│   ├── plot_scorecard.py   # README figure: points per bin (SVG)
 │   ├── run_rank_ci.py      # Bootstrap intervals for Gini and KS, champion vs scorecard
 │   ├── out_of_time.py      # Time split, date/id diagnostic, per-quarter table
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
