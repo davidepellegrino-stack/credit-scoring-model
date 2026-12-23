@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scorecard import Scorecard, WoEBinner, correlation_filter, filter_sweep, vif, woe_iv
+from scorecard import (Scorecard, WoEBinner, correlation_filter, filter_sweep, select_variables,
+                       vif, woe_iv)
 
 
 @pytest.fixture
@@ -119,3 +120,19 @@ def test_filter_sweep_drops_the_twin_only_below_its_correlation_and_caps_the_cou
     iv = pd.Series({"a": 0.30, "a_twin": 0.35, "b": 0.10})
     used = filter_sweep(W, iv, [0.7, 0.999], max_vars=2)
     assert used == {0.7: ["a_twin", "b"], 0.999: ["a_twin", "a"]}
+
+
+def test_select_variables_uses_only_the_rows_it_is_given():
+    rng = np.random.default_rng(2)
+    n = 12000
+    a = rng.normal(size=n)
+    X = pd.DataFrame({"a": a, "a_twin": a + 0.1 * rng.normal(size=n), "noise": rng.normal(size=n)})
+    y = (rng.random(n) < 1 / (1 + np.exp(2.5 + 1.2 * a))).astype(int)
+    plain, filt = select_variables(X, y, list(X), [], min_iv=0.02, max_vars=3)
+    assert set(plain) >= {"a", "a_twin"}
+    assert ("a" in filt) != ("a_twin" in filt)           # the twin pair keeps one member
+    assert "noise" not in filt                            # IV below the floor
+    flipped = select_variables(X.iloc[::-1], np.asarray(y)[::-1], list(X), [], 0.02, 3)
+    assert flipped == (plain, filt)                       # row order does not matter
+    only_noise = select_variables(X[["noise"]], y, ["noise"], [], 0.02, 3)
+    assert only_noise[1] == []

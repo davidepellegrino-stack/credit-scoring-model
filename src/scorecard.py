@@ -185,6 +185,20 @@ def filter_sweep(W: pd.DataFrame, iv: pd.Series, thresholds, max_vars: int) -> d
     return {t: correlation_filter(W, iv, t)[0][:max_vars] for t in thresholds}
 
 
+def select_variables(X: pd.DataFrame, y, numeric, categorical, min_iv: float, max_vars: int,
+                     max_corr: float = 0.7):
+    """Variable selection fitted on (X, y) only: returns (plain, filtered) lists.
+
+    plain = the `max_vars` variables with the highest IV; filtered = the first `max_vars`
+    of those with IV >= `min_iv` that survive `correlation_filter` at `max_corr`.
+    Everything is learned from the rows given, so call it on a training fold."""
+    binner = WoEBinner(numeric, categorical).fit(X, y)
+    iv = binner.iv_
+    cand = iv[iv >= min_iv].index.tolist()
+    kept, _ = correlation_filter(binner.transform(X)[cand], iv, max_corr)
+    return iv.head(max_vars).index.tolist(), kept[:max_vars]
+
+
 class Scorecard:
     """Logistic regression on WoE values, rescaled to points (base score at base odds,
     `pdo` points to double the odds of good)."""

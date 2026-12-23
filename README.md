@@ -168,6 +168,15 @@ The bootstrap intervals above resample the test loans of one fitted model. `pyth
 
 The hold-out figures (0.773 and 0.742) are inside the fold ranges, and the champion is ahead in every fold. The folds share training loans, so the standard deviation describes this spread and is not a standard error. Hyperparameters are fixed, not tuned inside each fold.
 
+Does the filtered scorecard keep its edge when the variables are chosen on each training fold? `python src/run_cv_scorecard_filter.py` (about 75 s once the data is cached) repeats the comparison of the two cards on the same five folds, with the IV ranking, the correlation filter and the bins redone inside each training fold:
+
+| Over 5 folds | Plain (top 15 by IV) | Filtered (|corr| <= 0.7) | Filtered - plain, same fold |
+|---|---|---|---|
+| AUC mean (std) | 0.7391 (0.0055) | 0.7408 (0.0070) | +0.0016 (0.0021) |
+| Gini mean (std) | 0.478 (0.011) | 0.482 (0.014) | +0.0033 (0.0042) |
+
+The filtered card is ahead in four folds (Gini gap +0.004 to +0.006) and behind in one (-0.004), and in every fold the two cards share 13 of their 15 variables. So the single-split gain of 0.005 Gini is real but small: the average over folds is 0.003, and it is about as large as its fold-to-fold spread. The reason to prefer the filtered card is the lower VIF, not discrimination. Tables: `home_credit_cv_filter_folds.csv`, `home_credit_cv_filter_summary.csv`.
+
 ### Out-of-time check
 
 A bank validates a PD model on loans originated after the ones it was fitted on. `src/run_out_of_time.py` (about 50 s once the data is cached) trains the champion (gradient boosting with bureau and previous-application history) on loans applied in 2018-2019 (205,007) and tests it on 2020 (102,504), next to the same model trained on a random sample of the same size and tested on the same 2020 loans.
@@ -324,6 +333,7 @@ Every script writes into `outputs/` (git-ignored; the two committed figures are 
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |
+| `src/run_cv_scorecard_filter.py` | `tables/home_credit_cv_filter_folds.csv`, `home_credit_cv_filter_summary.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
 | `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv` |
@@ -347,6 +357,7 @@ python src/run_scorecard_filter.py
 python src/run_rank_ci.py
 python src/run_out_of_time.py
 python src/run_cv.py
+python src/run_cv_scorecard_filter.py
 
 # Part 2: IFRS 9 ECL under macro scenarios (downloads FRED series on first run)
 python ifrs9/run_satellite.py
@@ -394,6 +405,7 @@ credit-scoring-model/
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
 │   ├── cross_validation.py # Stratified k-fold AUC with shared folds
 │   ├── run_cv.py           # 5-fold AUC of champion and scorecard
+│   ├── run_cv_scorecard_filter.py  # 5-fold AUC / Gini of plain vs filtered scorecard
 │   ├── models.py           # sklearn pipelines + evaluation
 │   ├── visualizations.py   # All charts
 │   └── main.py             # End-to-end pipeline
