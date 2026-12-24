@@ -188,6 +188,18 @@ A bank validates a PD model on loans originated after the ones it was fitted on.
 
 The two are indistinguishable, and AUC is stable by quarter (0.772 to 0.778). This is not evidence that the model is stable over time. The `application_date` column exists only in the Hugging Face mirror (the Kaggle original has no dates), its rank correlation with `SK_ID_CURR` is 1.00000 (dates were assigned in id order), and the default rate is flat at 7.9-8.4% in all twelve quarters. So the split is a mechanical test of the pipeline (no leakage through ids or dates, no dependence on sample size) and the numbers here cannot show drift. A real OOT test needs genuine origination dates, for example the Freddie Mac loan-level data planned for the mortgage extension.
 
+### Cut-off by expected cost
+
+Accepting a defaulter costs the loss given default; rejecting a good applicant costs the lost margin. With calibrated PDs the cost-minimising rule rejects when PD > 1 / (1 + r), where r is the cost of a missed default in units of one lost good applicant. `src/run_cost_threshold.py` (about 20 s once the data is cached) chooses the cut-off on the scorecard's training PDs by grid search and measures cost per applicant on the test loans, next to the closed form and the two trivial policies (default rate 8.07%):
+
+| r | Closed-form cut-off | Empirical cut-off | Cost, empirical | Cost, accept all | Rejected | Defaults caught |
+|---|---|---|---|---|---|---|
+| 2 | 33.3% | 34.2% | 0.158 | 0.162 | 1.0% | 5.4% |
+| 4 | 20.0% | 19.6% | 0.295 | 0.323 | 7.8% | 26.2% |
+| 8 | 11.1% | 10.9% | 0.483 | 0.646 | 23.9% | 55.4% |
+
+At r = 4 the cut-off cuts the cost by 9% against accepting everyone, and the closed form is within 0.001 of the empirical cut-off's cost in every row (full table with r = 1, 3, 5 in `home_credit_cost_threshold.csv`). The ratio r is an assumption, not an estimate: the costs here are in units of one lost good applicant and ignore exposure size, so this is a decision rule to adapt, not a pricing result. For r = 1 the best policy is to accept everyone; the grid only reaches the 99th percentile of PD, so the table shows the cheapest cut-off it can reach.
+
 ## IFRS 9 expected credit loss under macro scenarios
 
 Pipeline, one script per step (each prints its tables; `ifrs9/` scripts download and cache FRED data themselves):
@@ -333,6 +345,7 @@ Every script writes into `outputs/` (git-ignored; the two committed figures are 
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |
+| `src/run_cost_threshold.py` | `tables/home_credit_cost_threshold.csv` |
 | `src/run_cv_scorecard_filter.py` | `tables/home_credit_cv_filter_folds.csv`, `home_credit_cv_filter_summary.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
@@ -358,6 +371,7 @@ python src/run_rank_ci.py
 python src/run_out_of_time.py
 python src/run_cv.py
 python src/run_cv_scorecard_filter.py
+python src/run_cost_threshold.py
 
 # Part 2: IFRS 9 ECL under macro scenarios (downloads FRED series on first run)
 python ifrs9/run_satellite.py
@@ -405,6 +419,8 @@ credit-scoring-model/
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
 │   ├── cross_validation.py # Stratified k-fold AUC with shared folds
 │   ├── run_cv.py           # 5-fold AUC of champion and scorecard
+│   ├── run_cost_threshold.py  # cut-off by expected cost
+│   ├── cost_threshold.py   # expected cost, closed-form and empirical cut-off
 │   ├── run_cv_scorecard_filter.py  # 5-fold AUC / Gini of plain vs filtered scorecard
 │   ├── models.py           # sklearn pipelines + evaluation
 │   ├── visualizations.py   # All charts
