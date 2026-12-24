@@ -4,6 +4,8 @@
 
 ![IFRS 9 ECL as % of EAD by scenario, 12-month / 3-year: baseline 4.59 / 10.48, adverse 5.14 / 12.78, severely adverse 5.78 / 16.15, weighted 4.99 / 12.31](assets/ecl_by_scenario.svg)
 
+**The main results with charts, in two minutes: [davide-pellegrino.github.io/credit-risk-model](https://davide-pellegrino.github.io/credit-risk-model/)**
+
 Two connected pieces, both run on real data. Part 1 builds a probability-of-default (PD) model on the 307,511 Home Credit loans (logistic regression, random forest, gradient boosting, plus a WoE points scorecard), with discrimination, calibration and out-of-time checks. Part 2 (`ifrs9/`) links US credit-card charge-offs to macro variables from FRED, runs three macro scenarios, shifts the loan-level PDs accordingly and computes IFRS 9 expected credit loss (ECL) with staging and a sensitivity table. A synthetic generator is kept only for the unit tests.
 
 Built as part of a self-directed quantitative finance project alongside M2 Financial Economics studies at Université Paris 1 Panthéon-Sorbonne.
