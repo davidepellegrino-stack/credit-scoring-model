@@ -200,6 +200,20 @@ Accepting a defaulter costs the loss given default; rejecting a good applicant c
 
 At r = 4 the cut-off cuts the cost by 9% against accepting everyone, and the closed form is within 0.001 of the empirical cut-off's cost in every row (full table with r = 1, 3, 5 in `home_credit_cost_threshold.csv`). The ratio r is an assumption, not an estimate: the costs here are in units of one lost good applicant and ignore exposure size, so this is a decision rule to adapt, not a pricing result. For r = 1 the best policy is to accept everyone; the grid only reaches the 99th percentile of PD, so the table shows the cheapest cut-off it can reach.
 
+### Score stability (PSI)
+
+A bank monitors a live scorecard with the population stability index of its points: PSI = sum over score bands of (a - e) ln(a / e), with e the share of development loans in a band and a the share of new loans. `src/run_psi.py` (about 20 s once the data is cached) fits the scorecard on the 2018-2019 loans, cuts the points into ten bands of equal development share, and measures PSI for the 2020 loans, for a random split, and for 2020 loans where `EXT_SOURCE_2` is deliberately lowered. Usual reading: below 0.10 stable, 0.10-0.25 some shift, above 0.25 significant.
+
+| Comparison | PSI | Reading |
+|---|---|---|
+| 2020 loans vs 2018-2019 | 0.0000 | stable |
+| Random half of the training loans vs the rest | 0.0002 | stable |
+| 2020 loans, `EXT_SOURCE_2` lowered by 0.25 sd | 0.011 | stable |
+| 2020 loans, `EXT_SOURCE_2` lowered by 0.5 sd | 0.038 | stable |
+| 2020 loans, `EXT_SOURCE_2` lowered by 1 sd | 0.114 | some shift |
+
+The first two rows are zero because the mirror's dates are synthetic (see the out-of-time check), so this shows no drift in the data. The last three are a sensitivity check of the monitor itself: a one standard deviation fall in one of the strongest external scores is needed to cross 0.10, so the index is not a sensitive alarm for a shift in a single variable. The thresholds are conventions, not tests; with 100,000 loans a PSI of 0.01 is already far from sampling noise, so what matters is the trend across vintages.
+
 ## IFRS 9 expected credit loss under macro scenarios
 
 Pipeline, one script per step (each prints its tables; `ifrs9/` scripts download and cache FRED data themselves):
@@ -346,6 +360,7 @@ Every script writes into `outputs/` (git-ignored; the two committed figures are 
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |
 | `src/run_cost_threshold.py` | `tables/home_credit_cost_threshold.csv` |
+| `src/run_psi.py` | `tables/home_credit_psi.csv` |
 | `src/run_cv_scorecard_filter.py` | `tables/home_credit_cv_filter_folds.csv`, `home_credit_cv_filter_summary.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
@@ -372,6 +387,7 @@ python src/run_out_of_time.py
 python src/run_cv.py
 python src/run_cv_scorecard_filter.py
 python src/run_cost_threshold.py
+python src/run_psi.py
 
 # Part 2: IFRS 9 ECL under macro scenarios (downloads FRED series on first run)
 python ifrs9/run_satellite.py
@@ -420,6 +436,8 @@ credit-scoring-model/
 │   ├── cross_validation.py # Stratified k-fold AUC with shared folds
 │   ├── run_cv.py           # 5-fold AUC of champion and scorecard
 │   ├── run_cost_threshold.py  # cut-off by expected cost
+│   ├── run_psi.py          # PSI of the scorecard points, with a deliberate shift
+│   ├── psi.py              # population stability index by score band
 │   ├── cost_threshold.py   # expected cost, closed-form and empirical cut-off
 │   ├── run_cv_scorecard_filter.py  # 5-fold AUC / Gini of plain vs filtered scorecard
 │   ├── models.py           # sklearn pipelines + evaluation
