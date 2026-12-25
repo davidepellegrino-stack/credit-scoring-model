@@ -216,6 +216,8 @@ A bank monitors a live scorecard with the population stability index of its poin
 
 The first two rows are zero because the mirror's dates are synthetic (see the out-of-time check), so this shows no drift in the data. The last three are a sensitivity check of the monitor itself: a one standard deviation fall in one of the strongest external scores is needed to cross 0.10, so the index is not a sensitive alarm for a shift in a single variable. The thresholds are conventions, not tests; with 100,000 loans a PSI of 0.01 is already far from sampling noise, so what matters is the trend across vintages.
 
+**PSI per variable.** The score-level index averages over all inputs, so it can stay below 0.10 while one input has moved a lot. `psi.psi_by_variable` computes the same index for each scorecard input (numeric variables: ten reference quantile bands plus a band for missing values; categorical: one band per development category, missing and unseen categories together). `run_psi.py` writes `home_credit_psi_variables.csv`. On the 2020 loans every variable is below 0.0004, as expected with synthetic dates. With `EXT_SOURCE_2` lowered by 1 sd it reads 2.90 (significant shift) while the score-level PSI is only 0.114, and the ranking puts it first. The derived columns built from it (`ext_source_mean`, `ext_source_min`) are not recomputed in this check, so they show no shift; in a real monitor the shift would show up in them too.
+
 ## IFRS 9 expected credit loss under macro scenarios
 
 Pipeline, one script per step (each prints its tables; `ifrs9/` scripts download and cache FRED data themselves):

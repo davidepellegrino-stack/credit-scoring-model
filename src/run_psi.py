@@ -6,7 +6,9 @@ Scorecard fitted on the 2018-2019 training loans (same variables rule as run_sco
 points is then measured for (a) the 2020 loans, (b) a random hold-out, and (c) the 2020 loans after a
 deliberate drop of EXT_SOURCE_2 by SHIFTS standard deviations, to show what a real shift looks like.
 The mirror's dates are synthetic (see README), so (a) and (b) are expected to be near zero.
-Output: outputs/tables/home_credit_psi.csv.
+It also computes the PSI of each scorecard input variable for the 2020 loans and for the shifted loans, to
+show that the variable-level index localises the shift the score-level index only hints at.
+Output: outputs/tables/home_credit_psi.csv, outputs/tables/home_credit_psi_variables.csv.
 """
 import os
 import sys
@@ -20,7 +22,7 @@ from features_history import (BUREAU_COLS, HISTORY_FEATURES, PREV_COLS,  # noqa:
                               add_history_features, bureau_aggregates, previous_aggregates)
 from features_home_credit import CATEGORICAL, NUMERIC, build_features  # noqa: E402
 from out_of_time import time_split  # noqa: E402
-from psi import psi, psi_table, verdict  # noqa: E402
+from psi import psi, psi_by_variable, psi_table, verdict  # noqa: E402
 from run_scorecard import MAX_VARS, MIN_IV  # noqa: E402
 from scorecard import Scorecard, WoEBinner  # noqa: E402
 
@@ -59,6 +61,15 @@ def main():
     print(out.round(4).to_string(index=False))
     print("\nBands for the 2020 loans:\n", psi_table(ref, sc.score(Xte)).round(4).to_string(index=False))
     out.round(5).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_psi.csv"), index=False)
+
+    Xs = Xte.copy()
+    Xs[VAR] = Xs[VAR] - 1.0 * sd
+    v = psi_by_variable(Xtr, Xte, keep).rename(columns={"psi": "psi_2020", "verdict": "verdict_2020"})
+    vs = psi_by_variable(Xtr, Xs, keep).rename(columns={"psi": "psi_shifted", "verdict": "verdict_shifted"})
+    var_out = v.merge(vs, on="variable").sort_values("psi_shifted", ascending=False, ignore_index=True)
+    print(f"\nPSI per scorecard variable, 2020 loans and 2020 loans with {VAR} lowered by 1 sd:\n",
+          var_out.round(4).head(8).to_string(index=False))
+    var_out.round(5).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_psi_variables.csv"), index=False)
 
 
 if __name__ == "__main__":

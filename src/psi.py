@@ -33,5 +33,37 @@ def psi(reference, new, n_bands: int = 10) -> float:
     return float(psi_table(reference, new, n_bands)["psi"].sum())
 
 
+def feature_psi(reference, new, n_bands: int = 10) -> float:
+    """PSI of one input variable. Numeric: quantile bands of the reference values plus a separate band
+    for missing values. Categorical: one band per reference category; missing and categories unseen in
+    the reference share one extra band. Same EPS floor as the score PSI."""
+    ref, nw = pd.Series(reference), pd.Series(new)
+    if pd.api.types.is_numeric_dtype(ref):
+        edges = band_edges(ref.dropna(), n_bands) if ref.notna().any() else np.array([])
+        k = len(edges) + 2                                    # value bands + missing band
+
+        def code(s):
+            c = np.searchsorted(edges, s.to_numpy(dtype=float), side="right")
+            return np.where(s.isna().to_numpy(), len(edges) + 1, c)
+    else:
+        cats = pd.Index(ref.dropna().unique())
+        k = len(cats) + 1                                     # categories + missing / unseen band
+
+        def code(s):
+            c = cats.get_indexer(s)
+            return np.where(c < 0, len(cats), c)
+    e = np.maximum(np.bincount(code(ref), minlength=k) / len(ref), EPS)
+    a = np.maximum(np.bincount(code(nw), minlength=k) / len(nw), EPS)
+    return float(((a - e) * np.log(a / e)).sum())
+
+
+def psi_by_variable(reference: pd.DataFrame, new: pd.DataFrame, columns, n_bands: int = 10) -> pd.DataFrame:
+    """PSI of each input variable, largest first, with the usual reading."""
+    out = pd.DataFrame({"variable": list(columns),
+                        "psi": [feature_psi(reference[c], new[c], n_bands) for c in columns]})
+    out["verdict"] = out["psi"].map(verdict)
+    return out.sort_values("psi", ascending=False, ignore_index=True)
+
+
 def verdict(value: float) -> str:
     return "stable" if value < 0.10 else ("some shift" if value < 0.25 else "significant shift")
