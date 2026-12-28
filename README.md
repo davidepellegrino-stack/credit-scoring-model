@@ -126,6 +126,23 @@ Test-set result (61,503 loans): AUC 0.742, Gini 0.483, KS 0.358, against Gini 0.
 
 The four variables with the widest spread of points are shown above (`python src/plot_scorecard.py` redraws the figure from `home_credit_scorecard_points.csv`). Points rise as the default rate falls, bin by bin, for the three external scores and fall as the share of refused earlier applications rises; this follows from the monotone binning rule and is what makes each line of the card defensible. The `missing` bin of `EXT_SOURCE_1` holds 56% of the loans (8.5% default, 36.4 points) and that of `EXT_SOURCE_3` 20% (9.3% default, 35.0 points): missing values are informative here, and the card prices them instead of imputing.
 
+The figure shows four of the 15 variables. `variable_summary.py` (called by `run_scorecard.py`, table `home_credit_scorecard_variables.csv`) puts every variable on one line, ranked by spread of points, with its IV rank beside it:
+
+| Variable | IV (rank) | Spread of points (rank) | Missing | Default rate with the value |
+|---|---|---|---|---|
+| EXT_SOURCE_2 | 0.302 (4) | 31.7 (1) | 0.2% | falls |
+| EXT_SOURCE_3 | 0.323 (3) | 26.3 (2) | 19.8% | falls |
+| EXT_SOURCE_1 | 0.146 (6) | 22.8 (3) | 56.3% | falls |
+| prev_refused_share | 0.069 (13) | 16.6 (4) | 5.4% | rises |
+| goods_credit_ratio | 0.071 (12) | 15.2 (5) | 0.1% | falls |
+| ext_source_min | 0.465 (2) | 15.0 (6) | 0.1% | falls |
+| bureau_debt_to_credit_active | 0.059 (14) | 14.1 (7) | 33.8% | rises |
+| NAME_INCOME_TYPE | 0.056 (15) | 12.2 (8) | 0% | categorical |
+| employed_years | 0.112 (7) | 11.9 (9) | 17.9% | falls |
+| ext_source_mean | 0.598 (1) | 10.3 (10) | 0.1% | falls |
+
+The other five (`bureau_share_active`, `age_years`, `bureau_last_credit_years`, `bureau_oldest_credit_years`, `ext_source_prod`) move the score by 7.2 points or less. The two rankings disagree on purpose: `ext_source_mean` has the highest IV (0.598) but only the tenth-widest spread (10.3 points), and `ext_source_prod` has an IV of 0.252 and moves the score by 0.5 points, most likely because the regression already gets the same information from the three scores it is built from. A low IV with a wide spread is the reverse case: `prev_refused_share` (IV 0.069, rank 13) is the fourth-largest mover, so it carries information the external scores do not. IV says how much a variable separates good from bad alone; the spread says what it adds to this card. The default rate is monotone over the numeric bins for every numeric variable, as the binning rule requires.
+
 How much of that gap is test-set noise? `python src/run_rank_ci.py` (about 30 s once the data is cached) refits both models on the same split and resamples the 61,503 test loans 500 times, scoring both on each draw (95% percentile intervals):
 
 | Metric | Champion | Scorecard | Champion - scorecard |
@@ -358,7 +375,7 @@ Every script writes into `outputs/` (git-ignored; the two committed figures are 
 |---|---|
 | `src/run_home_credit.py` | `tables/home_credit_models.csv`, `home_credit_history_gain.csv`, `home_credit_deciles.csv` |
 | `src/run_calibration.py` | `tables/home_credit_calibration.csv`, `home_credit_reliability.csv`, `figures/home_credit_reliability.png` |
-| `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv`, `home_credit_scorecard_reliability.csv` |
+| `src/run_scorecard.py` | `tables/home_credit_iv.csv`, `home_credit_scorecard_points.csv`, `home_credit_scorecard_metrics.csv`, `home_credit_scorecard_reliability.csv`, `home_credit_scorecard_variables.csv` |
 | `src/run_scorecard_filter.py` | `tables/home_credit_scorecard_filter.csv`, `home_credit_scorecard_filter_ci.csv`, `home_credit_scorecard_dropped.csv` |
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
@@ -434,6 +451,7 @@ credit-scoring-model/
 │   ├── run_scorecard.py    # Scorecard on the real loans vs the champion
 │   ├── run_scorecard_filter.py  # Scorecard with a WoE correlation filter, VIF check
 │   ├── plot_scorecard.py   # README figure: points per bin (SVG)
+│   ├── variable_summary.py # One line per scorecard variable: IV, points spread, direction
 │   ├── run_rank_ci.py      # Bootstrap intervals for Gini and KS, champion vs scorecard
 │   ├── out_of_time.py      # Time split, date/id diagnostic, per-quarter table
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020

@@ -5,7 +5,8 @@
 Same 80/20 stratified split as run_home_credit.py. Bins are fitted on the training loans only.
 Variables with IV >= MIN_IV on the training set enter the scorecard (history features included).
 Outputs: outputs/tables/home_credit_iv.csv, home_credit_scorecard_points.csv,
-home_credit_scorecard_metrics.csv, home_credit_scorecard_reliability.csv.
+home_credit_scorecard_metrics.csv, home_credit_scorecard_reliability.csv,
+home_credit_scorecard_variables.csv.
 """
 import os
 import sys
@@ -23,6 +24,7 @@ from features_history import (BUREAU_COLS, HISTORY_FEATURES, PREV_COLS,  # noqa:
 from features_home_credit import CATEGORICAL, NUMERIC, build_features  # noqa: E402
 from metrics import gini, ks_statistic  # noqa: E402
 from scorecard import Scorecard, WoEBinner  # noqa: E402
+from variable_summary import variable_summary  # noqa: E402
 
 MIN_IV = 0.02
 MAX_VARS = 15
@@ -63,6 +65,9 @@ def main():
     rel.round(5).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_reliability.csv"), index=False)
     pts = sc.points_table()
     pts.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_points.csv"), index=False)
+    summary = variable_summary(pts, iv)
+    print("\nPer variable:\n", summary.round(3).to_string())
+    summary.round(4).to_csv(os.path.join(OUTPUT_TABLES, "home_credit_scorecard_variables.csv"), index_label="variable")
 
     bands = pd.DataFrame({"score": s, "y": yte.to_numpy()})
     bands["band"] = pd.qcut(bands["score"], 10, duplicates="drop")
