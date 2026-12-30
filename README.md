@@ -89,6 +89,22 @@ Decile table for the champion (HistGB with history); decile 1 holds the 10% of l
 
 The riskiest decile defaults 3.6 times as often as average and holds 36% of all defaults; the top three deciles hold 67%. Default rates fall monotonically. Mean PD tracks the observed rate closely in every decile, with a slight overestimate in the safest deciles (e.g. 2.2% vs 1.7% in decile 9); calibration is checked in the next section. The table is also written to `outputs/tables/home_credit_deciles.csv`.
 
+### Permutation importance: what does the champion rely on?
+
+`python src/run_importance.py` (about 3 minutes once the data is cached) shuffles one feature of the 20% test loans at a time, keeps the fitted champion unchanged and records the drop in AUC (mean of 5 shuffles, baseline 0.773). Shuffling a group of columns together shows what a family of variables contributes jointly:
+
+| Shuffled | Columns | AUC drop (std) |
+|---|---|---|
+| External scores (3 raw + 4 derived) | 7 | 0.128 (0.002) |
+| `ext_source_mean` alone | 1 | 0.086 (0.003) |
+| Previous-application features | 12 | 0.014 (0.001) |
+| Bureau features | 17 | 0.012 (0.001) |
+| `credit_term_months` (credit / annuity) | 1 | 0.009 (0.001) |
+| `CODE_GENDER` | 1 | 0.006 (0.001) |
+| `goods_credit_ratio` | 1 | 0.005 (0.001) |
+
+With the external scores shuffled the fitted model's AUC falls to about 0.645 (0.773 - 0.128; no refit, so a retrained model without them would recover part of this from the other columns). Single-column drops understate correlated variables: `EXT_SOURCE_1` alone costs only 0.002 because `ext_source_mean` still carries most of it, which is why the seven external-score columns are also shuffled as one group. A permutation drop measures reliance of this fitted model on this test set, not causal effect, and the drops of correlated variables do not add up. All 59 features and the groups are in `outputs/tables/home_credit_importance.csv`.
+
 ### Calibration: are the PDs real probabilities?
 
 IFRS 9 expected credit loss multiplies PD by LGD and EAD, so the PD must match observed default frequencies, not just rank loans. `src/calibration.py` and `src/run_calibration.py` test this for the champion. The champion is refit on 75% of the training loans (184,506); Platt scaling (logistic regression on logit of the score) and isotonic regression are fitted on the remaining 25% (61,502 loans); the 61,503-loan test set is only used for the comparison below.
@@ -380,6 +396,7 @@ Every script writes into `outputs/` (git-ignored; the two committed figures are 
 | `src/run_rank_ci.py` | `tables/home_credit_rank_ci.csv` |
 | `src/run_out_of_time.py` | `tables/home_credit_oot.csv`, `home_credit_oot_quarterly.csv` |
 | `src/run_cv.py` | `tables/home_credit_cv_folds.csv`, `home_credit_cv_summary.csv` |
+| `src/run_importance.py` | `tables/home_credit_importance.csv` |
 | `src/run_cost_threshold.py` | `tables/home_credit_cost_threshold.csv` |
 | `src/run_psi.py` | `tables/home_credit_psi.csv` |
 | `src/run_cv_scorecard_filter.py` | `tables/home_credit_cv_filter_folds.csv`, `home_credit_cv_filter_summary.csv` |
@@ -406,6 +423,7 @@ python src/run_scorecard_filter.py
 python src/run_rank_ci.py
 python src/run_out_of_time.py
 python src/run_cv.py
+python src/run_importance.py
 python src/run_cv_scorecard_filter.py
 python src/run_cost_threshold.py
 python src/run_psi.py
@@ -432,7 +450,7 @@ pip install pytest
 pytest -q
 ```
 
-The suite needs no network and no downloaded data: the real-data code is tested on small fixtures and the synthetic generator. It covers the loaders and schema checks, the application and history features, metrics (Gini, KS, deciles), calibration, the WoE scorecard, the out-of-time split, the cross-validation folds, the FRED alignment, the satellite model, the scenarios, the PD shift, ECL staging and discounting, the sensitivity table and the figure, plus the synthetic generator and the sklearn pipelines. It runs on every push via GitHub Actions (Python 3.10 and 3.12).
+The suite needs no network and no downloaded data: the real-data code is tested on small fixtures and the synthetic generator. It covers the loaders and schema checks, the application and history features, metrics (Gini, KS, deciles), calibration, the WoE scorecard, the out-of-time split, the cross-validation folds, permutation importance, the FRED alignment, the satellite model, the scenarios, the PD shift, ECL staging and discounting, the sensitivity table and the figure, plus the synthetic generator and the sklearn pipelines. It runs on every push via GitHub Actions (Python 3.10 and 3.12).
 
 ## Project Structure
 
@@ -457,6 +475,8 @@ credit-scoring-model/
 │   ├── run_out_of_time.py  # Train 2018-2019, test 2020
 │   ├── cross_validation.py # Stratified k-fold AUC with shared folds
 │   ├── run_cv.py           # 5-fold AUC of champion and scorecard
+│   ├── importance.py       # Permutation importance (single columns and groups)
+│   ├── run_importance.py   # Importance of the champion on the test set
 │   ├── run_cost_threshold.py  # cut-off by expected cost
 │   ├── run_psi.py          # PSI of the scorecard points, with a deliberate shift
 │   ├── psi.py              # population stability index by score band
