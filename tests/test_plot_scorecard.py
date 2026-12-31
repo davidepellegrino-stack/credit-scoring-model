@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
-from plot_scorecard import bad_rate_trend, read_rows, render_svg, top_variables  # noqa: E402
+from plot_scorecard import bad_rate_trend, other_variables, read_rows, render_svg, top_variables  # noqa: E402
 
 CSV = """variable,bin,loans,bad_rate,woe,points
 A,"(-inf, 1]",50,0.20,-0.5,20.0
@@ -62,3 +62,15 @@ def test_labels_are_written(rows):
 def test_rejects_non_positive_points():
     with pytest.raises(ValueError):
         render_svg({"A": [("x", 1, 0.1, -1.0)]}, ["A"])
+
+
+def test_other_variables_are_the_complement_in_spread_order(rows):
+    assert other_variables(rows, 1) == ["C", "B"]
+    assert other_variables(rows, 3) == []
+
+
+def test_scale_top_shares_one_scale_between_figures(rows):
+    root = ET.fromstring(render_svg(rows, ["C"], scale_top=40, title="rest"))
+    w = [float(r.get("width")) for r in root.iter(f"{NS}rect") if r.get("height") == "16"]
+    assert w == pytest.approx([170 * 36 / 40, 170 * 30 / 40], abs=0.1)
+    assert "rest" in ET.tostring(root, encoding="unicode")

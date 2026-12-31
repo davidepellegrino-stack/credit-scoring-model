@@ -142,6 +142,10 @@ Test-set result (61,503 loans): AUC 0.742, Gini 0.483, KS 0.358, against Gini 0.
 
 The four variables with the widest spread of points are shown above (`python src/plot_scorecard.py` redraws the figure from `home_credit_scorecard_points.csv`). Points rise as the default rate falls, bin by bin, for the three external scores and fall as the share of refused earlier applications rises; this follows from the monotone binning rule and is what makes each line of the card defensible. The `missing` bin of `EXT_SOURCE_1` holds 56% of the loans (8.5% default, 36.4 points) and that of `EXT_SOURCE_3` 20% (9.3% default, 35.0 points): missing values are informative here, and the card prices them instead of imputing.
 
+![Scorecard points per bin for the other 11 scorecard variables, on the same scale as the figure above](assets/scorecard_points_rest.svg)
+
+The other 11 variables are drawn on the same scale, so bar lengths compare across both figures. None of them spreads the points as much as the external scores (widest here: `goods_credit_ratio` and `ext_source_min`, about 15 points each; narrowest: `ext_source_prod`, 0.5 points). `ext_source_mean` has the highest IV of all variables but only the tenth-widest spread of points (`home_credit_scorecard_variables.csv`). `bureau_debt_to_credit_active` and `bureau_share_active` are the only numeric variables whose default rate rises with the value, and `NAME_INCOME_TYPE` is a category, so it has no direction.
+
 The figure shows four of the 15 variables. `variable_summary.py` (called by `run_scorecard.py`, table `home_credit_scorecard_variables.csv`) puts every variable on one line, ranked by spread of points, with its IV rank beside it:
 
 | Variable | IV (rank) | Spread of points (rank) | Missing | Default rate with the value |
@@ -385,7 +389,7 @@ ColumnTransformer
 
 ## Outputs
 
-Every script writes into `outputs/` (git-ignored; the two committed figures are `assets/ecl_by_scenario.svg` and `assets/scorecard_points.svg`).
+Every script writes into `outputs/` (git-ignored; the committed figures are `assets/ecl_by_scenario.svg`, `assets/scorecard_points.svg` and `assets/scorecard_points_rest.svg`).
 
 | Script | Writes |
 |---|---|
@@ -435,7 +439,7 @@ python ifrs9/run_pd_shift.py    # first run refits the champion model (a few min
 python ifrs9/run_ecl.py
 python ifrs9/run_sensitivity.py
 python ifrs9/plot_ecl.py        # redraws assets/ecl_by_scenario.svg
-python src/plot_scorecard.py    # redraws assets/scorecard_points.svg (needs run_scorecard.py first)
+python src/plot_scorecard.py    # redraws assets/scorecard_points.svg and scorecard_points_rest.svg (needs run_scorecard.py first)
 
 # Synthetic demo only
 python src/main.py

@@ -33,6 +33,12 @@ def top_variables(rows, n=4):
     return sorted(rows, key=lambda v: -points_range(rows[v]))[:n]
 
 
+def other_variables(rows, n=4):
+    """The variables left out of the top-n figure, widest spread first."""
+    shown = set(top_variables(rows, n))
+    return [v for v in sorted(rows, key=lambda v: -points_range(rows[v])) if v not in shown]
+
+
 def bad_rate_trend(bins):
     """'falls' / 'rises' if the default rate is monotone over the numeric bins, else None.
 
@@ -48,10 +54,14 @@ def bad_rate_trend(bins):
     return None
 
 
-def render_svg(rows, variables=None, width=900, row_h=22, bar_max=170):
-    """Two columns of panels; bar length is proportional to the points (zero-based)."""
+def render_svg(rows, variables=None, width=900, row_h=22, bar_max=170, scale_top=None,
+               title="Scorecard points per bin, four variables with the widest spread"):
+    """Two columns of panels; bar length is proportional to the points (zero-based).
+
+    scale_top fixes the points that fill bar_max, so two figures can share one scale.
+    """
     variables = variables or top_variables(rows)
-    top = max(b[3] for v in variables for b in rows[v])
+    top = scale_top or max(b[3] for v in variables for b in rows[v])
     if top <= 0:
         raise ValueError("points must be positive")
     col_w = width / 2
@@ -67,7 +77,7 @@ def render_svg(rows, variables=None, width=900, row_h=22, bar_max=170):
            'font-family="Helvetica,Arial,sans-serif" font-size="12">',
            f'<rect width="{width}" height="{height}" fill="#fff"/>',
            f'<text x="{width / 2:.0f}" y="26" font-size="17" font-weight="bold" text-anchor="middle">'
-           'Scorecard points per bin, four variables with the widest spread</text>']
+           f'{escape(title)}</text>']
     total = {v: sum(b[1] for b in rows[v]) for v in variables}
     for v, y0, col in panels:
         x0 = col * col_w + 20
@@ -92,6 +102,12 @@ if __name__ == "__main__":
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         ROOT, "outputs", "tables", "home_credit_scorecard_points.csv")
     dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "scorecard_points.svg")
+    rows = read_rows(src)
+    scale = max(b[3] for bins in rows.values() for b in bins)    # one scale for both figures
     with open(dst, "w") as f:
-        f.write(render_svg(read_rows(src)))
-    print(f"wrote {dst}")
+        f.write(render_svg(rows, scale_top=scale))
+    rest = os.path.join(os.path.dirname(dst), "scorecard_points_rest.svg")
+    with open(rest, "w") as f:
+        f.write(render_svg(rows, other_variables(rows), scale_top=scale,
+                           title=f"Scorecard points per bin, the other {len(other_variables(rows))} variables"))
+    print(f"wrote {dst} and {rest}")
