@@ -330,7 +330,7 @@ ECL per loan = sum over quarters of marginal PD x LGD x EAD, discounted at the e
 | Severely adverse | 5.78 | 16.15 |
 | Probability-weighted | 4.99 | 12.31 |
 
-Result: with the 2x rule every loan stays in stage 1, so the reported ECL is the weighted 12-month figure, 1,835 m or 4.99% of EAD. The macro scenarios lift the multiplier by at most about 2.2 in one quarter, which is not enough for a cumulative lifetime PD to double. Staging is sensitive to the threshold: at 1.25x, 22% of loans move to stage 2 under the weighted view (71% under adverse only, 97% under severe only); at 1.5x only the severe view triggers it (85%). Treat the 2x choice as a policy parameter, not a finding; the sensitivity table below puts a number on it. `python ifrs9/run_ecl.py` prints all of this and writes `outputs/tables/ecl_summary.csv` and `ecl_by_scenario.csv`; `python ifrs9/plot_ecl.py` turns the latter into the figure at the top of this README.
+Result: with the 2x rule every loan stays in stage 1, so the reported ECL is the weighted 12-month figure, 1,835 m or 4.99% of EAD. The macro scenarios lift the multiplier by at most about 2.2 in one quarter, which is not enough for a cumulative lifetime PD to double. Staging is sensitive to the threshold: at 1.25x, 23% of loans move to stage 2 under the weighted view (71% under adverse only, 97% under severe only); at 1.5x only the severe view triggers it (85%). Treat the 2x choice as a policy parameter, not a finding; the sensitivity table below puts a number on it. `python ifrs9/run_ecl.py` prints all of this and writes `outputs/tables/ecl_summary.csv` and `ecl_by_scenario.csv`; `python ifrs9/plot_ecl.py` turns the latter into the figure at the top of this README.
 
 ### ECL sensitivity (`ifrs9/sensitivity.py`)
 
@@ -339,9 +339,9 @@ Result: with the 2x rule every loan stays in stage 1, so the reported ECL is the
 | Case | ECL (m) | % of EAD | Change vs base | Stage 2 |
 |---|---:|---:|---:|---:|
 | Base (LGD 65%, discount 15%, weights 50/30/20, SICR 2x) | 1,835 | 4.99 | - | 0.0% |
-| Unemployment +1 pp | 1,936 | 5.27 | +5.5% | 0.0% |
-| Unemployment +2 pp | 2,044 | 5.56 | +11.4% | 0.0% |
-| SICR ratio 1.25x | 2,075 | 5.64 | +13.0% | 22.3% |
+| Unemployment +1 pp | 1,935 | 5.26 | +5.4% | 0.0% |
+| Unemployment +2 pp | 2,043 | 5.56 | +11.3% | 0.0% |
+| SICR ratio 1.25x | 2,084 | 5.67 | +13.5% | 23.0% |
 | SICR ratio 1.5x | 1,835 | 4.99 | 0.0% | 0.0% |
 | LGD 55% / 75% | 1,553 / 2,118 | 4.22 / 5.76 | -15.4% / +15.4% | 0.0% |
 | Discount rate 10% / 20% | 1,876 / 1,798 | 5.10 / 4.89 | +2.2% / -2.1% | 0.0% |
@@ -349,7 +349,9 @@ Result: with the 2x rule every loan stays in stage 1, so the reported ECL is the
 | Weights 30/40/30 | 1,899 | 5.17 | +3.5% | 0.0% |
 | Weights 100/0/0 (baseline only) | 1,687 | 4.59 | -8.1% | 0.0% |
 
-Reading it: LGD is the largest single lever (ECL is linear in it, and the data has no recoveries, so 65% is an assumption, not an estimate). The staging threshold matters as much as a 2 pp unemployment shock because it switches loans from a 12-month to a 3-year horizon; at 1.5x the weighted view triggers nothing. Scenario weights move ECL by under 4% each way, and moving all weight to the baseline removes about 8%. The macro rows inherit the limits of the satellite model: the unemployment effect comes from US card charge-offs, not from this book. Results are written to `outputs/tables/ecl_sensitivity.csv`.
+Reading it: LGD is the largest single lever (ECL is linear in it, and the data has no recoveries, so 65% is an assumption, not an estimate). The staging threshold matters as much as a 2 pp unemployment shock because it switches loans from a 12-month to a 3-year horizon; at 1.5x the weighted view triggers nothing. Scenario weights move ECL by under 4% each way, and moving all weight to the baseline removes about 8%. The macro rows inherit the limits of the satellite model: the unemployment effect comes from US card charge-offs, not from this book. Results are written to `outputs/tables/ecl_sensitivity.csv`. `python ifrs9/plot_sensitivity.py` draws the same changes as a tornado chart (`assets/ecl_sensitivity_tornado.svg`): one bar per assumption from its lowest to its highest case, so the ranking is visible at a glance.
+
+![Tornado chart: change in ECL vs base case by assumption](assets/ecl_sensitivity_tornado.svg)
 
 ## Synthetic demo (used by the unit tests)
 
@@ -389,7 +391,7 @@ ColumnTransformer
 
 ## Outputs
 
-Every script writes into `outputs/` (git-ignored; the committed figures are `assets/ecl_by_scenario.svg`, `assets/scorecard_points.svg` and `assets/scorecard_points_rest.svg`).
+Every script writes into `outputs/` (git-ignored; the committed figures are `assets/ecl_by_scenario.svg`, `assets/ecl_sensitivity_tornado.svg`, `assets/scorecard_points.svg` and `assets/scorecard_points_rest.svg`).
 
 | Script | Writes |
 |---|---|
@@ -408,6 +410,7 @@ Every script writes into `outputs/` (git-ignored; the committed figures are `ass
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
 | `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv` |
 | `ifrs9/run_sensitivity.py` | `tables/ecl_sensitivity.csv` |
+| `ifrs9/plot_sensitivity.py` | `assets/ecl_sensitivity_tornado.svg` (committed) |
 | `src/main.py` (synthetic demo) | charts and tables of the synthetic pipeline |
 
 `ifrs9/run_satellite.py` only prints the fit, diagnostics and out-of-sample scores.
@@ -439,6 +442,7 @@ python ifrs9/run_pd_shift.py    # first run refits the champion model (a few min
 python ifrs9/run_ecl.py
 python ifrs9/run_sensitivity.py
 python ifrs9/plot_ecl.py        # redraws assets/ecl_by_scenario.svg
+python ifrs9/plot_sensitivity.py   # redraws assets/ecl_sensitivity_tornado.svg
 python src/plot_scorecard.py    # redraws assets/scorecard_points.svg and scorecard_points_rest.svg (needs run_scorecard.py first)
 
 # Synthetic demo only
@@ -501,6 +505,7 @@ credit-scoring-model/
 │   ├── run_ecl.py          # ECL table by scenario and stage
 │   ├── plot_ecl.py         # README figure: ECL by scenario (SVG)
 │   ├── sensitivity.py      # ECL sensitivity: unemployment shift, SICR, LGD, discount rate, weights
+│   ├── plot_sensitivity.py # README figure: tornado chart of the sensitivity table (SVG)
 │   └── run_sensitivity.py  # sensitivity table
 ├── tests/                  # pytest suite (fixtures only, no network)
 ├── data/                   # Downloaded Home Credit and FRED caches (git-ignored)
