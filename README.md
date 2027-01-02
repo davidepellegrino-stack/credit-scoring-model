@@ -336,6 +336,8 @@ ECL per loan = sum over quarters of marginal PD x LGD x EAD, discounted at the e
 
 Result: with the 2x rule every loan stays in stage 1, so the reported ECL is the weighted 12-month figure, 1,835 m or 4.99% of EAD. The macro scenarios lift the multiplier by at most about 2.2 in one quarter, which is not enough for a cumulative lifetime PD to double. Staging is sensitive to the threshold: at 1.25x, 23% of loans move to stage 2 under the weighted view (71% under adverse only, 97% under severe only); at 1.5x only the severe view triggers it (85%). Treat the 2x choice as a policy parameter, not a finding; the sensitivity table below puts a number on it. `python ifrs9/run_ecl.py` prints all of this and writes `outputs/tables/ecl_summary.csv` and `ecl_by_scenario.csv`; `python ifrs9/plot_ecl.py` turns the latter into the figure at the top of this README.
 
+Where the ECL sits: ranking the 61,503 loans by baseline 12-month PD and cutting them into deciles (`outputs/tables/ecl_by_pd_decile.csv`), coverage (reported ECL / EAD) rises from 0.95% in the safest decile to 18.1% in the riskiest, and that top decile carries 31% of the total ECL on 9% of the EAD. The observed default rate follows the mean PD closely in every decile (1.2% vs 1.4% at the bottom, 29.1% vs 28.0% at the top), so the split is not an artefact of the PD shape. The realised default flag is used only for this check, never for staging.
+
 ### ECL sensitivity (`ifrs9/sensitivity.py`)
 
 `python ifrs9/run_sensitivity.py` (about 5 s once the champion PDs are cached) changes one assumption at a time from the base case and reports the reported ECL (stage-appropriate, probability-weighted) and the share of loans in stage 2. For the macro rows, every scenario's unemployment path is raised by 1 or 2 pp (ramped in over four quarters, then held), the satellite model is re-run, and the PD shift and ECL are recomputed. The charge-off multiplier is measured against the original baseline, so the baseline gets worse too, and the origination PD in the SICR test stays the original one.
@@ -412,7 +414,7 @@ Every script writes into `outputs/` (git-ignored; the committed figures are `ass
 | `src/run_cv_scorecard_filter.py` | `tables/home_credit_cv_filter_folds.csv`, `home_credit_cv_filter_summary.csv` |
 | `ifrs9/run_scenarios.py` | `figures/scenario_chargeoffs.png` |
 | `ifrs9/run_pd_shift.py` | `tables/pd_by_scenario.csv`, `champion_test_pd.csv` (cache of the champion's test PDs) |
-| `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv` |
+| `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv`, `ecl_by_pd_decile.csv` |
 | `ifrs9/run_sensitivity.py` | `tables/ecl_sensitivity.csv` |
 | `ifrs9/plot_sensitivity.py` | `assets/ecl_sensitivity_tornado.svg` (committed) |
 | `ifrs9/plot_satellite.py` | `assets/satellite_fit.svg` (committed) |

@@ -96,3 +96,17 @@ def test_impaired_loans_get_lgd_times_ead(ts):
     r = weighted_ecl(ts, {"baseline": 1.0, "adverse": 0.0, "severely_adverse": 0.0}, 0.6, ead, 0.1, impaired=imp)
     assert r["ecl"][:5] == pytest.approx(600.0)
     assert (r["stage"][:5] == 3).all()
+
+
+def test_coverage_by_decile_ranks_and_sums():
+    from ecl import coverage_by_decile
+    n = 1000
+    score = np.linspace(0.01, 0.30, n)
+    ead = np.full(n, 100.0)
+    ecl = score * 65.0                      # ECL = PD x LGD x EAD with LGD 65%
+    default = (np.arange(n) % 10 == 0).astype(float)
+    g = coverage_by_decile(score[::-1], ecl[::-1], ead, default)   # row order must not matter
+    assert list(g.index) == list(range(1, 11)) and (g["loans"] == 100).all()
+    assert g["mean_pd"].is_monotonic_increasing and g["coverage_%"].is_monotonic_increasing
+    assert g["ecl"].sum() == pytest.approx(ecl.sum()) and g["share_of_ecl_%"].sum() == pytest.approx(100.0)
+    assert g["coverage_%"].iloc[0] == pytest.approx(65.0 * g["mean_pd"].iloc[0])

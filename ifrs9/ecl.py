@@ -79,3 +79,21 @@ def weighted_ecl(term_structure, weights, lgd, ead, eir, baseline="baseline", ra
     if impaired is not None:
         ecl = np.where(stage == 3, np.asarray(lgd) * np.asarray(ead), ecl)
     return {"stage": stage, "ecl": ecl, "ecl12": e12, "ecl_life": elife, "by_scenario": by, "pd_life_weighted": pd_w}
+
+
+def coverage_by_decile(score, ecl, ead, default, n_bins=10):
+    """ECL, EAD and coverage (ECL / EAD) by decile of `score` (decile 1 = lowest score = safest).
+
+    Also reports the mean score and the observed default rate of each decile (the realised flag is
+    used here only to check the ranking, never for staging). Ties are broken by row order.
+    """
+    import pandas as pd
+
+    df = pd.DataFrame({"score": np.asarray(score, float), "ecl": np.asarray(ecl, float),
+                       "ead": np.asarray(ead, float), "default": np.asarray(default, float)})
+    df["decile"] = pd.qcut(df["score"].rank(method="first"), n_bins, labels=range(1, n_bins + 1)).astype(int)
+    g = df.groupby("decile").agg(loans=("ead", "size"), mean_pd=("score", "mean"), default_rate=("default", "mean"),
+                                 ead=("ead", "sum"), ecl=("ecl", "sum"))
+    g["coverage_%"] = 100 * g["ecl"] / g["ead"]
+    g["share_of_ecl_%"] = 100 * g["ecl"] / g["ecl"].sum()
+    return g

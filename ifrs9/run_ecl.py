@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from config import OUTPUT_TABLES  # noqa: E402
 from data_home_credit import ID_COL, load_application  # noqa: E402
 
-from ecl import assign_stage, weighted_ecl  # noqa: E402
+from ecl import assign_stage, coverage_by_decile, weighted_ecl  # noqa: E402
 from run_pd_shift import scenario_pd_table  # noqa: E402
 
 LGD = 0.65
@@ -63,3 +63,9 @@ if __name__ == "__main__":
           f"{100 * r['by_scenario']['baseline'][0].sum() / total_ead:.2f}% of EAD")
     out = t.copy()
     out.to_csv(os.path.join(OUTPUT_TABLES, "ecl_summary.csv"))
+    deciles = coverage_by_decile(ts["baseline"]["pd12"], r["ecl"], ead, test["default"].to_numpy())
+    print("\nReported ECL by decile of baseline 12-month PD (1 = safest; PD and default rate in %):")
+    print(deciles.assign(mean_pd=100 * deciles["mean_pd"], default_rate=100 * deciles["default_rate"],
+                         ead=deciles["ead"] / 1e6, ecl=deciles["ecl"] / 1e6)
+          .rename(columns={"ead": "ead_m", "ecl": "ecl_m"}).round(2).to_string())
+    deciles.round(6).to_csv(os.path.join(OUTPUT_TABLES, "ecl_by_pd_decile.csv"))
