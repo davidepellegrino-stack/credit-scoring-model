@@ -293,6 +293,10 @@ A permanent +1 pp rise in the four-quarter unemployment change multiplies the lo
 
 Out-of-sample check: expanding-window one-step-ahead forecasts from 2005Q1 (77 quarters, COVID quarters not scored). RMSE is 0.269 pp for the model against 0.344 pp for the AR(1)-only benchmark (ratio 0.78; Diebold-Mariano t = 2.2, p = 0.03), so the macro terms add real, if modest, forecasting power.
 
+![Card charge-off rate, actual vs fitted](assets/satellite_fit.svg)
+
+`python ifrs9/plot_satellite.py` draws the figure above: the actual rate against the in-sample one-step prediction (the model estimated without the COVID window, applied to every quarter). The fit is close outside COVID (RMSE 0.21 pp) and misses the 2020-2021 quarters (0.76 pp): the model predicts a spike in charge-offs from the unemployment jump that never came, which is the reason that window is excluded. The 2008-2010 peak is tracked but slightly under-shot at the top.
+
 Limits: residuals still show autocorrelation (Ljung-Box(4) p < 0.01, Durbin-Watson 1.84), so the standard errors rely on the HAC correction and the model is a transparent baseline, not a final forecasting tool. The series describes US bank card portfolios, not the Home Credit book. Scenario paths are in the next section; the mapping to loan-level PDs comes after that.
 
 ### Macro scenarios (`ifrs9/scenarios.py`)
@@ -391,7 +395,7 @@ ColumnTransformer
 
 ## Outputs
 
-Every script writes into `outputs/` (git-ignored; the committed figures are `assets/ecl_by_scenario.svg`, `assets/ecl_sensitivity_tornado.svg`, `assets/scorecard_points.svg` and `assets/scorecard_points_rest.svg`).
+Every script writes into `outputs/` (git-ignored; the committed figures are `assets/ecl_by_scenario.svg`, `assets/ecl_sensitivity_tornado.svg`, `assets/satellite_fit.svg`, `assets/scorecard_points.svg` and `assets/scorecard_points_rest.svg`).
 
 | Script | Writes |
 |---|---|
@@ -411,6 +415,7 @@ Every script writes into `outputs/` (git-ignored; the committed figures are `ass
 | `ifrs9/run_ecl.py` | `tables/ecl_summary.csv`, `ecl_by_scenario.csv` |
 | `ifrs9/run_sensitivity.py` | `tables/ecl_sensitivity.csv` |
 | `ifrs9/plot_sensitivity.py` | `assets/ecl_sensitivity_tornado.svg` (committed) |
+| `ifrs9/plot_satellite.py` | `assets/satellite_fit.svg` (committed) |
 | `src/main.py` (synthetic demo) | charts and tables of the synthetic pipeline |
 
 `ifrs9/run_satellite.py` only prints the fit, diagnostics and out-of-sample scores.
@@ -443,6 +448,7 @@ python ifrs9/run_ecl.py
 python ifrs9/run_sensitivity.py
 python ifrs9/plot_ecl.py        # redraws assets/ecl_by_scenario.svg
 python ifrs9/plot_sensitivity.py   # redraws assets/ecl_sensitivity_tornado.svg
+python ifrs9/plot_satellite.py     # redraws assets/satellite_fit.svg (needs the FRED cache)
 python src/plot_scorecard.py    # redraws assets/scorecard_points.svg and scorecard_points_rest.svg (needs run_scorecard.py first)
 
 # Synthetic demo only
@@ -497,6 +503,7 @@ credit-scoring-model/
 │   ├── fred.py             # FRED download, quarterly alignment, macro regressors
 │   ├── satellite.py        # macro satellite model: ARX logit, Newey-West SEs, OOS check
 │   ├── run_satellite.py    # fit, diagnostics and out-of-sample scores
+│   ├── plot_satellite.py   # README figure: fitted vs actual charge-off rate (SVG)
 │   ├── scenarios.py        # baseline / adverse / severely adverse macro paths
 │   ├── run_scenarios.py    # scenario charge-off paths and chart
 │   ├── pd_shift.py         # logit shift of loan PDs to a scenario multiplier
